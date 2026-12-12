@@ -5,6 +5,7 @@ using UnityEngine.Events;
 /// <summary>
 /// Controla el inicio de la emergencia (activacion manual mediante pulsador o respaldo automatico),
 /// el sonido de alarma y la notificacion a los sistemas de fuego, humo, luces y NPCs.
+/// Permite completar la mision del pulsador incluso si la emergencia inicio automaticamente.
 /// </summary>
 public class GestorEmergencia : MonoBehaviour
 {
@@ -29,6 +30,7 @@ public class GestorEmergencia : MonoBehaviour
     public bool ActivadaManualmentePorJugador => activadaManualmentePorJugador;
 
     public event Action AlIniciarEmergencia;
+    public event Action AlActivarPulsadorManual;
 
     void Start()
     {
@@ -40,14 +42,18 @@ public class GestorEmergencia : MonoBehaviour
 
     public void ActivarManualmentePorJugador()
     {
-        if (emergenciaIniciada)
+        if (!activadaManualmentePorJugador)
         {
-            return;
+            activadaManualmentePorJugador = true;
+            Debug.Log("[Emergencia] Pulsador de alarma activado manualmente por el jugador.");
+            AlActivarPulsadorManual?.Invoke();
         }
 
-        activadaManualmentePorJugador = true;
-        Debug.Log("[Emergencia] Alarma activada manualmente por el jugador.");
-        IniciarEmergencia();
+        // Si la emergencia ya inicio automaticamente, no reinicia ni duplica eventos.
+        if (!emergenciaIniciada)
+        {
+            IniciarEmergencia();
+        }
     }
 
     public void IniciarEmergencia()

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -12,9 +13,9 @@ public enum EstadoNPC
 }
 
 /// <summary>
-/// Controla el ciclo de vida completo de un NPC: patrulla normal antes de la alarma,
-/// evacuacion hacia un slot distribuido del patio o espera desorientada hasta ser guiado
-/// por el jugador mediante tecla E.
+/// Controla el ciclo de vida completo de un NPC: patrulla normal, evacuacion autonoma,
+/// espera desorientada o estado herido/atrapado rescatable, seguimiento escalonado sin
+/// aglomeraciones y recalculo ante bloqueos dinamicos.
 /// </summary>
 [RequireComponent(typeof(NavMeshAgent))]
 public class PersonaEvacuando : MonoBehaviour, IInteractuable
@@ -28,21 +29,27 @@ public class PersonaEvacuando : MonoBehaviour, IInteractuable
     [Header("Comportamiento y Velocidades")]
     [SerializeField] EstadoNPC estadoActual = EstadoNPC.ActividadNormal;
     [SerializeField] bool desorientadoEnEmergencia;
+    [SerializeField] bool esRescatable;
     [SerializeField] float velocidadNormal = 1.6f;
     [SerializeField] float velocidadEvacuacion = 3.8f;
     [SerializeField] float tiempoEsperaMin = 1.5f;
     [SerializeField] float tiempoEsperaMax = 4.5f;
     [SerializeField] float distanciaSeguimiento = 1.8f;
+    [SerializeField] float incrementoDistanciaPorSeguidor = 1.15f;
     [SerializeField] float radioLlegadaPatio = 5.0f;
     [SerializeField] float intervaloActualizarSeguir = 0.25f;
 
     [Header("Interaccion")]
     [SerializeField] string textoInteraccionDesorientado = "[E] Guiar persona hacia el punto de encuentro";
+    [SerializeField] string textoInteraccionRescatable = "[E] Rescatar y guiar persona al punto de encuentro";
 
-    [Header("Animacion")]
+    [Header("Animacion e Indicador")]
     [SerializeField] Transform cuerpo;
+    [SerializeField] GameObject indicadorRescate;
     [SerializeField] float alturaRebote = 0.12f;
     [SerializeField] float pasosPorSegundo = 3f;
+
+    static readonly List<PersonaEvacuando> seguidoresActivos = new List<PersonaEvacuando>();
 
     NavMeshAgent agente;
     Vector3 posicionBaseCuerpo;
@@ -54,12 +61,15 @@ public class PersonaEvacuando : MonoBehaviour, IInteractuable
     float siguienteActualizacionSeguir;
     bool asentandoseEnSlotPatio;
     bool eventoEvacuadoEmitido;
+    int indiceSeguimiento;
 
     public EstadoNPC EstadoActual => estadoActual;
     public bool EstaEvacuado => estadoActual == EstadoNPC.Evacuado;
     public bool EsDesorientadoEnEmergencia => desorientadoEnEmergencia;
+    public bool EsRescatable => esRescatable;
 
     public static event Action<PersonaEvacuando> AlEvacuarPersona;
+    public static event Action<PersonaEvacuando> AlRescatarPersona;
 
     void Awake()
     {
@@ -70,8 +80,28 @@ public class PersonaEvacuando : MonoBehaviour, IInteractuable
         }
     }
 
+    void OnDisable()
+    {
+        seguidoresActivos.Remove(this);
+    }
+
     void Start()
     {
+        if (esRescatable)
+        {
+            estadoActual = EstadoNPC.Desorientado;
+            if (agente != null && agente.isOnNavMesh)
+            {
+                agente.isStopped = true;
+                agente.ResetPath();
+            }
+            if (indicadorRescate != null)
+            {
+                indicadorRescate.SetActive(true);
+            }
+            return;
+        }
+
         if (estadoActual == EstadoNPC.ActividadNormal)
         {
             IniciarActividadNormal();
@@ -100,6 +130,17 @@ public class PersonaEvacuando : MonoBehaviour, IInteractuable
     {
         if (estadoActual == EstadoNPC.Evacuado || estadoActual == EstadoNPC.SiguiendoJugador)
         {
+            return;
+        }
+
+        if (esRescatable)
+        {
+            estadoActual = EstadoNPC.Desorientado;
+            if (agente != null && agente.isOnNavMesh)
+            {
+                agente.isStopped = true;
+                agente.ResetPath();
+            }
             return;
         }
 
@@ -138,12 +179,11 @@ public class PersonaEvacuando : MonoBehaviour, IInteractuable
         agente.stoppingDistance = 0.45f;
         agente.isStopped = false;
 
-        Vector3 destino = ObtenerDestinoPatio();
-        agente.SetDestination(destino);
+        agente.SetDestination(ObtenerDestinoPatio());
     }
 
     /// <summary>
-    /// Metodo publico reutilizable para que el NPC siga al jugador (desorientados o futuros rescatados).
+    /// Permite que el jugador guie simultaneamente a varias personas con distancias escalonadas.
     /// </summary>
     public void ComenzarASeguir(Transform objetivo)
     {
@@ -158,23 +198,67 @@ public class PersonaEvacuando : MonoBehaviour, IInteractuable
         asentandoseEnSlotPatio = false;
         siguienteActualizacionSeguir = 0f;
 
+        if (!seguidoresActivos.Contains(this))
+        {
+            seguidoresActivos.Add(this);
+        }
+        indiceSeguimiento = seguidoresActivos.IndexOf(this);
+
+        if (indicadorRescate != null)
+        {
+            indicadorRescate.SetActive(false);
+        }
+
         if (agente != null && agente.isOnNavMesh)
         {
             agente.speed = velocidadEvacuacion;
-            agente.stoppingDistance = distanciaSeguimiento;
+            agente.stoppingDistance = distanciaSeguimiento + indiceSeguimiento * 0.45f;
             agente.isStopped = false;
-            agente.SetDestination(objetivoASeguir.position);
+            ActualizarDestinoSeguimiento();
+        }
+    }
+
+    public void SolicitarRecalculoRuta()
+    {
+        if (agente == null || !agente.isOnNavMesh)
+        {
+            return;
+        }
+
+        if (estadoActual == EstadoNPC.Evacuando)
+        {
+            agente.ResetPath();
+            agente.SetDestination(ObtenerDestinoPatio());
+        }
+        else if (estadoActual == EstadoNPC.SiguiendoJugador && objetivoASeguir != null)
+        {
+            agente.ResetPath();
+            ActualizarDestinoSeguimiento();
+        }
+        else if (estadoActual == EstadoNPC.Evacuado && asentandoseEnSlotPatio)
+        {
+            agente.SetDestination(ObtenerDestinoPatio());
         }
     }
 
     public bool PuedeInteractuar()
     {
-        return estadoActual == EstadoNPC.Desorientado;
+        if (EstaEvacuado || estadoActual == EstadoNPC.SiguiendoJugador)
+        {
+            return false;
+        }
+
+        return estadoActual == EstadoNPC.Desorientado || esRescatable;
     }
 
     public string ObtenerTextoInteraccion()
     {
-        return PuedeInteractuar() ? textoInteraccionDesorientado : string.Empty;
+        if (!PuedeInteractuar())
+        {
+            return string.Empty;
+        }
+
+        return esRescatable ? textoInteraccionRescatable : textoInteraccionDesorientado;
     }
 
     public void Interactuar(GameObject interactor)
@@ -209,6 +293,7 @@ public class PersonaEvacuando : MonoBehaviour, IInteractuable
         }
 
         ActualizarAnimacionRebote();
+        AnimarIndicadorRescate();
     }
 
     void ActualizarActividadNormal()
@@ -288,6 +373,41 @@ public class PersonaEvacuando : MonoBehaviour, IInteractuable
         if (Time.time >= siguienteActualizacionSeguir)
         {
             siguienteActualizacionSeguir = Time.time + intervaloActualizarSeguir;
+            ActualizarDestinoSeguimiento();
+        }
+    }
+
+    void ActualizarDestinoSeguimiento()
+    {
+        if (objetivoASeguir == null || agente == null || !agente.isOnNavMesh)
+        {
+            return;
+        }
+
+        // Actualizar indice dinamicamente por si otro seguidor ya llego al patio
+        int posLista = seguidoresActivos.IndexOf(this);
+        if (posLista >= 0)
+        {
+            indiceSeguimiento = posLista;
+        }
+
+        float distanciaEscalona = distanciaSeguimiento + indiceSeguimiento * incrementoDistanciaPorSeguidor;
+        float lateral = (indiceSeguimiento % 2 == 0 ? 0.55f : -0.55f) * (indiceSeguimiento > 0 ? 1f : 0f);
+        Vector3 candidato = objetivoASeguir.position
+            - objetivoASeguir.forward * Mathf.Min(distanciaEscalona * 0.55f, 1.8f)
+            + objetivoASeguir.right * lateral;
+
+        // Samplear en NavMesh cercano al jugador (misma altura/piso) para evitar destinos fuera de malla
+        if (NavMesh.SamplePosition(candidato, out NavMeshHit hit, 1.8f, NavMesh.AllAreas))
+        {
+            agente.SetDestination(hit.position);
+        }
+        else if (NavMesh.SamplePosition(objetivoASeguir.position, out NavMeshHit hitJugador, 2.5f, NavMesh.AllAreas))
+        {
+            agente.SetDestination(hitJugador.position);
+        }
+        else
+        {
             agente.SetDestination(objetivoASeguir.position);
         }
     }
@@ -310,11 +430,21 @@ public class PersonaEvacuando : MonoBehaviour, IInteractuable
     {
         estadoActual = EstadoNPC.Evacuado;
         objetivoASeguir = null;
+        seguidoresActivos.Remove(this);
+
+        if (indicadorRescate != null)
+        {
+            indicadorRescate.SetActive(false);
+        }
 
         if (!eventoEvacuadoEmitido)
         {
             eventoEvacuadoEmitido = true;
             AlEvacuarPersona?.Invoke(this);
+            if (esRescatable)
+            {
+                AlRescatarPersona?.Invoke(this);
+            }
         }
 
         if (agente == null || !agente.isOnNavMesh)
@@ -379,5 +509,15 @@ public class PersonaEvacuando : MonoBehaviour, IInteractuable
 
         float rebote = Mathf.Abs(Mathf.Sin(Time.time * pasosPorSegundo * Mathf.PI)) * alturaRebote * rapidez;
         cuerpo.localPosition = posicionBaseCuerpo + Vector3.up * rebote;
+    }
+
+    void AnimarIndicadorRescate()
+    {
+        if (indicadorRescate == null || !indicadorRescate.activeSelf)
+        {
+            return;
+        }
+
+        indicadorRescate.transform.Rotate(0f, 90f * Time.deltaTime, 0f, Space.Self);
     }
 }
