@@ -11,6 +11,7 @@
 /[Oo]bj/
 /[Bb]uild/
 /[Bb]uilds/
+/[Cc]apturasFICCT/
 /[Ll]ogs/
 /[Uu]ser[Ss]ettings/
 *.log
@@ -164,3 +165,6 @@ Desktop.ini
 *.pfx
 *.keystore
 *.jks
+
+# Fotografias de referencia
+/WhatsApp Image*.jpeg

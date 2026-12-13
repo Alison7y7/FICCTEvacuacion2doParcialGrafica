@@ -1,0 +1,70 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Compilar Simulacro FICCT (Windows x64)",
+            "type": "process",
+            "command": "powershell.exe",
+            "args": [
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-Command",
+                "$unity = 'C:\\Program Files\\Unity\\Hub\\Editor\\6000.4.9f1\\Editor\\Unity.exe'; $proj = '${workspaceFolder}'; $lock = Join-Path $proj 'Temp\\UnityLockfile'; if (Test-Path $lock) { Write-Error 'Unity ya esta abierto o compilando en este proyecto (Temp\\UnityLockfile activo). Cierra Unity Editor y espera a que termine cualquier proceso Unity.exe antes de ejecutar esta tarea.'; exit 1 }; if (Get-Process -Name 'SimulacroFICCT' -ErrorAction SilentlyContinue) { Write-Error 'Cierra el juego SimulacroFICCT.exe antes de recompilar para evitar bloqueos de archivos en Builds\\Windows.'; exit 1 }; $outDir = Join-Path $proj 'Builds\\Windows'; New-Item -ItemType Directory -Force -Path $outDir | Out-Null; $log = Join-Path $outDir 'build.log'; $q = [char]34; $argStr = \"-batchmode -nographics -quit -projectPath $q$proj$q -buildTarget Win64 -executeMethod Evacuaciones.EditorTools.BuildJuegoFICCT.CompilarWindowsBatch -logFile $q$log$q\"; Write-Host 'Compilando Windows x86_64 (Mono) en Batch Mode. Esperando a Unity...'; $proc = Start-Process -FilePath $unity -ArgumentList $argStr -Wait -PassThru; $code = $proc.ExitCode; if (Test-Path $log) { Get-Content $log | Select-String -Pattern '\\[FICCT-Build\\]|\\[FICCT-Proyecto-Validacion\\]|error CS|BuildFailedException|Error building Player|Exiting batchmode' | ForEach-Object { $_.Line } }; $exe = Join-Path $outDir 'SimulacroFICCT.exe'; if ($code -ne 0 -or !(Test-Path $exe)) { Write-Error ('Error en la compilacion (ExitCode=' + $code + '). Revisa ' + $log); exit 1 }; Write-Host ('Build listo: ' + $exe)"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Ejecutar Simulacro FICCT (Windows x64)",
+            "type": "process",
+            "command": "powershell.exe",
+            "args": [
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-Command",
+                "$exe = Join-Path '${workspaceFolder}' 'Builds\\Windows\\SimulacroFICCT.exe'; $dir = Split-Path $exe -Parent; if (!(Test-Path $exe)) { Write-Error ('No se encontro ' + $exe + '. Ejecuta primero Compilar Simulacro FICCT (Windows x64).'); exit 1 }; Write-Host ('Iniciando ' + $exe + ' ...'); Start-Process -FilePath $exe -WorkingDirectory $dir"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "Ejecutar Simulacro FICCT (Modo Ventana 1280x720)",
+            "type": "process",
+            "command": "powershell.exe",
+            "args": [
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-Command",
+                "$exe = Join-Path '${workspaceFolder}' 'Builds\\Windows\\SimulacroFICCT.exe'; $dir = Split-Path $exe -Parent; if (!(Test-Path $exe)) { Write-Error ('No se encontro ' + $exe + '. Ejecuta primero Compilar Simulacro FICCT (Windows x64).'); exit 1 }; Write-Host ('Iniciando en modo ventana 1280x720: ' + $exe); Start-Process -FilePath $exe -ArgumentList '-screen-fullscreen 0 -screen-width 1280 -screen-height 720' -WorkingDirectory $dir"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "Ambientar Modulo 236 (Batch Mode)",
+            "type": "process",
+            "command": "powershell.exe",
+            "args": [
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-Command",
+                "$unity = 'C:\\Program Files\\Unity\\Hub\\Editor\\6000.4.9f1\\Editor\\Unity.exe'; $proj = '${workspaceFolder}'; $lock = Join-Path $proj 'Temp\\UnityLockfile'; if (Test-Path $lock) { Write-Error 'Cierra Unity Editor antes de ejecutar Batch Mode (Temp\\UnityLockfile activo).'; exit 1 }; $outDir = Join-Path $proj 'Builds\\Windows'; New-Item -ItemType Directory -Force -Path $outDir | Out-Null; $log = Join-Path $outDir 'ambientacion.log'; $q = [char]34; $argStr = \"-batchmode -nographics -quit -projectPath $q$proj$q -executeMethod Evacuaciones.EditorTools.AmbientadorModulo236FICCT.AmbientarModulo236Batch -logFile $q$log$q\"; Write-Host 'Ambientando Modulo 236 en Batch Mode...'; $proc = Start-Process -FilePath $unity -ArgumentList $argStr -Wait -PassThru; $code = $proc.ExitCode; if (Test-Path $log) { Get-Content $log | Select-String -Pattern '\\[FICCT-|EXITO|ERROR|Exception' | ForEach-Object { $_.Line } }; if ($code -ne 0) { Write-Error ('Error en ambientacion (ExitCode=' + $code + '). Revisa ' + $log); exit 1 }"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "Compilar y Ejecutar Simulacro FICCT",
+            "dependsOn": [
+                "Compilar Simulacro FICCT (Windows x64)",
+                "Ejecutar Simulacro FICCT (Windows x64)"
+            ],
+            "dependsOrder": "sequence",
+            "problemMatcher": []
+        }
+    ]
+}

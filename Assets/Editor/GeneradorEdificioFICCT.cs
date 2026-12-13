@@ -1,3 +1,6 @@
+// DEFENSA: Construye la estructura base del edificio por pisos, aulas, pasillos, escaleras y salidas.
+// Las variables de medidas mantienen proporciones consistentes y los metodos crean cada bloque por separado.
+// Los colliders generados delimitan el movimiento y sirven como base para hornear el NavMesh.
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -52,26 +55,37 @@ namespace Evacuaciones.EditorTools
             public int LayerEscenario;
         }
 
-        [MenuItem("FICCT/Generar Edificio 4 Pisos")]
+        [MenuItem("FICCT/Fases Individuales/Generar Edificio 4 Pisos")]
+        // Metodo GenerarEdificio: agrupa las instrucciones necesarias para realizar esta tarea.
         public static void GenerarEdificio()
         {
+            GenerarEdificioInterno(true);
+        }
+
+        // Metodo GenerarEdificioInterno: ejecuta esta parte del sistema usando los parametros recibidos (bool ejecutarValidacion).
+        public static bool GenerarEdificioInterno(bool ejecutarValidacion)
+        {
+            // Comprueba la condicion (EditorApplication.isPlayingOrWillChangePlaymode) antes de ejecutar este bloque y evita estados no validos.
             if (EditorApplication.isPlayingOrWillChangePlaymode)
             {
                 Debug.LogWarning("[FICCT] Sal del Modo Play antes de regenerar el edificio.");
-                return;
+                return false;
             }
 
             Scene escena = SceneManager.GetActiveScene();
+            // Comprueba la condicion (!escena.IsValid() || escena.path != EscenaPrincipalPath) antes de ejecutar este bloque y evita estados no validos.
             if (!escena.IsValid() || escena.path != EscenaPrincipalPath)
             {
+                // Comprueba la condicion (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) antes de ejecutar este bloque y evita estados no validos.
                 if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
-                    return;
+                    return false;
 
                 escena = EditorSceneManager.OpenScene(EscenaPrincipalPath, OpenSceneMode.Single);
             }
 
+            // Comprueba la condicion (!CargarAssets(out AssetsProyecto assets)) antes de ejecutar este bloque y evita estados no validos.
             if (!CargarAssets(out AssetsProyecto assets))
-                return;
+                return false;
 
             Undo.IncrementCurrentGroup();
             int undoGroup = Undo.GetCurrentGroup();
@@ -79,7 +93,16 @@ namespace Evacuaciones.EditorTools
 
             GameObject raizEdificio = ObtenerORestaurarRaizEdificio(escena);
             ReubicarMarcadoresExistentes(raizEdificio, assets);
-            LimpiarHijosExcepto(raizEdificio, new HashSet<string> { "Marcador_Alarma_Base" });
+
+            // Conservar PuntoEncuentro existente para no romper referencias serializadas en NPCs/Misiones/Bloqueo
+            Transform puntoExistente = raizEdificio.transform.Find("Patio_Exterior/PuntoEncuentro");
+            // Comprueba la condicion (puntoExistente != null) antes de ejecutar este bloque y evita estados no validos.
+            if (puntoExistente != null)
+            {
+                Undo.SetTransformParent(puntoExistente, raizEdificio.transform, "Conservar PuntoEncuentro");
+            }
+
+            LimpiarHijosExcepto(raizEdificio, new HashSet<string> { "Marcador_Alarma_Base", "PuntoEncuentro" });
 
             // Construir los 4 pisos transitables y techo
             GameObject pisosParent = CrearContenedor("Pisos", raizEdificio.transform, assets.LayerEscenario);
@@ -112,15 +135,43 @@ namespace Evacuaciones.EditorTools
             EditorSceneManager.SaveScene(escena);
 
             Debug.Log("[FICCT] Edificio de 4 pisos generado y guardado correctamente en " + EscenaPrincipalPath);
-            ValidarEdificio();
+            // Comprueba la condicion (ejecutarValidacion) antes de ejecutar este bloque y evita estados no validos.
+            if (ejecutarValidacion)
+            {
+                ValidarEdificio();
+            }
+            return true;
         }
 
-        [MenuItem("FICCT/Validar Edificio 4 Pisos")]
+        [MenuItem("FICCT/Fases Individuales/Validar Edificio 4 Pisos")]
+        // Metodo ValidarEdificio: agrupa las instrucciones necesarias para realizar esta tarea.
         public static void ValidarEdificio()
         {
-            Scene escena = SceneManager.GetActiveScene();
             List<string> errores = new List<string>();
             List<string> info = new List<string>();
+            ValidarInterno(info, errores);
+
+            // Recorre uno por uno los elementos de la coleccion (string line in info).
+            foreach (string line in info)
+                Debug.Log("[FICCT-Validacion] " + line);
+
+            // Comprueba la condicion (errores.Count == 0) antes de ejecutar este bloque y evita estados no validos.
+            if (errores.Count == 0)
+            {
+                Debug.Log("[FICCT-Validacion] EXITO: Todos los controles del edificio de 4 pisos pasaron en " + SceneManager.GetActiveScene().name + ".");
+            }
+            else
+            {
+                // Recorre uno por uno los elementos de la coleccion (string err in errores).
+                foreach (string err in errores)
+                    Debug.LogError("[FICCT-Validacion] ERROR: " + err);
+            }
+        }
+
+        // Metodo ValidarInterno: ejecuta esta parte del sistema usando los parametros recibidos (List<string> info, List<string> errores).
+        public static void ValidarInterno(List<string> info, List<string> errores)
+        {
+            Scene escena = SceneManager.GetActiveScene();
 
             GameObject edificio = GameObject.Find("Edificio");
             if (edificio == null)
@@ -129,43 +180,55 @@ namespace Evacuaciones.EditorTools
             }
             else
             {
+                // Repite este bloque controlando el indice del ciclo (int p = 1; p <= CantidadPisos; p++).
                 for (int p = 1; p <= CantidadPisos; p++)
                 {
                     Transform tPiso = edificio.transform.Find("Pisos/Piso_" + p);
+                    // Comprueba la condicion (tPiso == null) antes de ejecutar este bloque y evita estados no validos.
                     if (tPiso == null)
                         errores.Add("Falta Piso_" + p);
                 }
 
+                // Comprueba la condicion (edificio.transform.Find("Pisos/Techo") == null) antes de ejecutar este bloque y evita estados no validos.
                 if (edificio.transform.Find("Pisos/Techo") == null)
                     errores.Add("Falta Techo.");
 
                 Transform tEscPrincipal = edificio.transform.Find("Escaleras/Escalera_Principal");
                 Transform tEscEmergencia = edificio.transform.Find("Escaleras/Escalera_Emergencia");
+                // Comprueba la condicion (tEscPrincipal == null) errores.Add("Falta Escalera_Principal.") antes de ejecutar este bloque y evita estados no validos.
                 if (tEscPrincipal == null) errores.Add("Falta Escalera_Principal.");
+                // Comprueba la condicion (tEscEmergencia == null) errores.Add("Falta Escalera_Emergencia.") antes de ejecutar este bloque y evita estados no validos.
                 if (tEscEmergencia == null) errores.Add("Falta Escalera_Emergencia.");
 
                 // Verificar rampas navegables
                 if (tEscPrincipal != null && tEscEmergencia != null)
                 {
                     int rampas = 0;
+                    // Recorre uno por uno los elementos de la coleccion (BoxCollider bc in edificio.transform.Find("Escaleras").GetComponentsInChildren<BoxCollider>()).
                     foreach (BoxCollider bc in edificio.transform.Find("Escaleras").GetComponentsInChildren<BoxCollider>())
                     {
+                        // Comprueba la condicion (bc.gameObject.name.StartsWith("Rampa_Tramo")) antes de ejecutar este bloque y evita estados no validos.
                         if (bc.gameObject.name.StartsWith("Rampa_Tramo"))
                             rampas++;
                     }
                     info.Add("Rampas continuas en escaleras detectadas: " + rampas + " (esperado: 12 para 2 escaleras x 3 niveles x 2 tramos).");
+                    // Comprueba la condicion (rampas < 12) antes de ejecutar este bloque y evita estados no validos.
                     if (rampas < 12)
                         errores.Add("Faltan tramos de rampa en escaleras (" + rampas + "/12).");
                 }
 
-                Transform tSalPrincipal = edificio.transform.Find("Salidas/Salida_Principal_Marcador");
-                Transform tSalEmergencia = edificio.transform.Find("Salidas/Salida_Emergencia_Marcador");
-                if (tSalPrincipal == null) errores.Add("Falta Salida_Principal_Marcador.");
-                if (tSalEmergencia == null) errores.Add("Falta Salida_Emergencia_Marcador.");
+                Transform tSalPrincipal = edificio.transform.Find("Salidas/Salida_Principal_Marcador") ?? edificio.transform.Find("Senales/Senal_P1_SalidaPrincipal");
+                Transform tSalEmergencia = edificio.transform.Find("Salidas/Salida_Emergencia_Marcador") ?? edificio.transform.Find("Senales/Senal_P1_SalidaEmergencia");
+                // Comprueba la condicion (tSalPrincipal == null) errores.Add("Falta marcador de Salida Principal.") antes de ejecutar este bloque y evita estados no validos.
+                if (tSalPrincipal == null) errores.Add("Falta marcador de Salida Principal.");
+                // Comprueba la condicion (tSalEmergencia == null) errores.Add("Falta marcador de Salida de Emergencia.") antes de ejecutar este bloque y evita estados no validos.
+                if (tSalEmergencia == null) errores.Add("Falta marcador de Salida de Emergencia.");
 
                 Transform tPatio = edificio.transform.Find("Patio_Exterior");
                 Transform tPunto = edificio.transform.Find("Patio_Exterior/PuntoEncuentro");
+                // Comprueba la condicion (tPatio == null) errores.Add("Falta Patio_Exterior.") antes de ejecutar este bloque y evita estados no validos.
                 if (tPatio == null) errores.Add("Falta Patio_Exterior.");
+                // Comprueba la condicion (tPunto == null) errores.Add("Falta PuntoEncuentro en Patio_Exterior.") antes de ejecutar este bloque y evita estados no validos.
                 if (tPunto == null) errores.Add("Falta PuntoEncuentro en Patio_Exterior.");
 
                 Collider[] collidersEdificio = edificio.GetComponentsInChildren<Collider>(true);
@@ -180,14 +243,19 @@ namespace Evacuaciones.EditorTools
             }
             else
             {
+                // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
                 if (jugador.GetComponent<CharacterController>() == null)
                     errores.Add("Jugador no tiene CharacterController.");
+                // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
                 if (jugador.GetComponent<ControladorPrimeraPersona>() == null)
                     errores.Add("Jugador no tiene ControladorPrimeraPersona.");
+                // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
                 if (jugador.GetComponent<SaludJugador>() == null)
                     errores.Add("Jugador no tiene SaludJugador.");
 
+                // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
                 LimiteEscenario limite = jugador.GetComponent<LimiteEscenario>();
+                // Comprueba la condicion (limite == null) antes de ejecutar este bloque y evita estados no validos.
                 if (limite == null)
                 {
                     errores.Add("Jugador no tiene LimiteEscenario.");
@@ -197,12 +265,15 @@ namespace Evacuaciones.EditorTools
                     SerializedObject so = new SerializedObject(limite);
                     Bounds b = so.FindProperty("limites").boundsValue;
                     info.Add("LimiteEscenario Bounds: center=" + b.center + ", size=" + b.size);
+                    // Comprueba la condicion (!b.Contains(jugador.transform.position)) antes de ejecutar este bloque y evita estados no validos.
                     if (!b.Contains(jugador.transform.position))
                         errores.Add("La posicion inicial de Jugador esta fuera de LimiteEscenario.");
 
+                    // Comprueba la condicion (edificio != null) antes de ejecutar este bloque y evita estados no validos.
                     if (edificio != null)
                     {
                         Transform tPuntoCheck = edificio.transform.Find("Patio_Exterior/PuntoEncuentro");
+                        // Comprueba la condicion (tPuntoCheck != null && !b.Contains(tPuntoCheck.position)) antes de ejecutar este bloque y evita estados no validos.
                         if (tPuntoCheck != null && !b.Contains(tPuntoCheck.position))
                             errores.Add("PuntoEncuentro esta fuera de LimiteEscenario.");
                     }
@@ -210,47 +281,45 @@ namespace Evacuaciones.EditorTools
             }
 
             int missingScripts = 0;
+            // Recorre uno por uno los elementos de la coleccion (GameObject go in escena.GetRootGameObjects()).
             foreach (GameObject go in escena.GetRootGameObjects())
             {
+                // Recorre uno por uno los elementos de la coleccion (Transform t in go.GetComponentsInChildren<Transform>(true)).
                 foreach (Transform t in go.GetComponentsInChildren<Transform>(true))
                 {
                     missingScripts += GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(t.gameObject);
                 }
             }
+            // Comprueba la condicion (missingScripts > 0) antes de ejecutar este bloque y evita estados no validos.
             if (missingScripts > 0)
                 errores.Add("Se detectaron " + missingScripts + " componentes con script faltante en la escena.");
 
             GameObject emergencia = GameObject.Find("Emergencia");
+            // Comprueba la condicion (emergencia == null) antes de ejecutar este bloque y evita estados no validos.
             if (emergencia == null)
             {
                 errores.Add("No se encontro el sistema 'Emergencia'.");
             }
             else
             {
+                // Comprueba la condicion (emergencia.transform.Find("GestorEmergencia") == null) errores.Add("Falta GestorEmergencia.") antes de ejecutar este bloque y evita estados no validos.
                 if (emergencia.transform.Find("GestorEmergencia") == null) errores.Add("Falta GestorEmergencia.");
+                // Comprueba la condicion (emergencia.transform.Find("Fuego_1") == null) errores.Add("Falta Fuego_1.") antes de ejecutar este bloque y evita estados no validos.
                 if (emergencia.transform.Find("Fuego_1") == null) errores.Add("Falta Fuego_1.");
+                // Comprueba la condicion (emergencia.transform.Find("Fuego_2") == null) errores.Add("Falta Fuego_2.") antes de ejecutar este bloque y evita estados no validos.
                 if (emergencia.transform.Find("Fuego_2") == null) errores.Add("Falta Fuego_2.");
+                // Comprueba la condicion (emergencia.transform.Find("LucesAlarma") == null) errores.Add("Falta LucesAlarma.") antes de ejecutar este bloque y evita estados no validos.
                 if (emergencia.transform.Find("LucesAlarma") == null) errores.Add("Falta LucesAlarma.");
+                // Comprueba la condicion (emergencia.transform.Find("HumoAmbiente") == null) errores.Add("Falta HumoAmbiente.") antes de ejecutar este bloque y evita estados no validos.
                 if (emergencia.transform.Find("HumoAmbiente") == null) errores.Add("Falta HumoAmbiente.");
             }
 
+            // Comprueba la condicion (GameObject.Find("HUD") == null) antes de ejecutar este bloque y evita estados no validos.
             if (GameObject.Find("HUD") == null)
                 errores.Add("Falta Canvas 'HUD'.");
-
-            foreach (string line in info)
-                Debug.Log("[FICCT-Validacion] " + line);
-
-            if (errores.Count == 0)
-            {
-                Debug.Log("[FICCT-Validacion] EXITO: Todos los controles del edificio de 4 pisos pasaron en " + escena.name + ".");
-            }
-            else
-            {
-                foreach (string err in errores)
-                    Debug.LogError("[FICCT-Validacion] ERROR: " + err);
-            }
         }
 
+        // Metodo CargarAssets: ejecuta esta parte del sistema usando los parametros recibidos (out AssetsProyecto assets).
         private static bool CargarAssets(out AssetsProyecto assets)
         {
             assets = new AssetsProyecto
@@ -268,6 +337,7 @@ namespace Evacuaciones.EditorTools
                 LayerEscenario = LayerMask.NameToLayer("Escenario")
             };
 
+            // Comprueba la condicion (assets.LayerEscenario < 0) antes de ejecutar este bloque y evita estados no validos.
             if (assets.LayerEscenario < 0)
                 assets.LayerEscenario = 0;
 
@@ -282,11 +352,13 @@ namespace Evacuaciones.EditorTools
             return true;
         }
 
+        // Metodo ObtenerORestaurarRaizEdificio: ejecuta esta parte del sistema usando los parametros recibidos (Scene escena).
         private static GameObject ObtenerORestaurarRaizEdificio(Scene escena)
         {
             GameObject edificio = GameObject.Find("Edificio");
             if (edificio == null)
             {
+                // Crea un objeto de Unity que formara parte de la escena o de la interfaz.
                 edificio = new GameObject("Edificio");
                 SceneManager.MoveGameObjectToScene(edificio, escena);
                 Undo.RegisterCreatedObjectUndo(edificio, "Crear Edificio");
@@ -297,12 +369,15 @@ namespace Evacuaciones.EditorTools
             return edificio;
         }
 
+        // Metodo ReubicarMarcadoresExistentes: ejecuta esta parte del sistema usando los parametros recibidos (GameObject raizEdificio, AssetsProyecto assets).
         private static void ReubicarMarcadoresExistentes(GameObject raizEdificio, AssetsProyecto assets)
         {
             Transform alarmaExistente = null;
+            // Repite este bloque controlando el indice del ciclo (int i = 0; i < raizEdificio.transform.childCount; i++).
             for (int i = 0; i < raizEdificio.transform.childCount; i++)
             {
                 Transform child = raizEdificio.transform.GetChild(i);
+                // Comprueba la condicion (child.name == "Marcador_Alarma" || child.name == "Marcador_Alarma_Base") antes de ejecutar este bloque y evita estados no validos.
                 if (child.name == "Marcador_Alarma" || child.name == "Marcador_Alarma_Base")
                 {
                     alarmaExistente = child;
@@ -310,9 +385,11 @@ namespace Evacuaciones.EditorTools
                 }
             }
 
+            // Comprueba la condicion (alarmaExistente == null) antes de ejecutar este bloque y evita estados no validos.
             if (alarmaExistente == null)
             {
                 alarmaExistente = InstanciarPrefab(assets.MarcadorAlarmaPrefab, "Marcador_Alarma_Base",
+                    // Metodo Vector3: ejecuta esta parte del sistema usando los parametros recibidos (4.3f, 1.4f, 5.875f).
                     raizEdificio.transform, new Vector3(4.3f, 1.4f, 5.875f), Vector3.zero).transform;
             }
             else
@@ -324,11 +401,14 @@ namespace Evacuaciones.EditorTools
             }
         }
 
+        // Metodo LimpiarHijosExcepto: ejecuta esta parte del sistema usando los parametros recibidos (GameObject parent, HashSet<string> conservar).
         private static void LimpiarHijosExcepto(GameObject parent, HashSet<string> conservar)
         {
+            // Repite este bloque controlando el indice del ciclo (int i = parent.transform.childCount - 1; i >= 0; i--).
             for (int i = parent.transform.childCount - 1; i >= 0; i--)
             {
                 GameObject child = parent.transform.GetChild(i).gameObject;
+                // Comprueba la condicion (!conservar.Contains(child.name)) antes de ejecutar este bloque y evita estados no validos.
                 if (!conservar.Contains(child.name))
                 {
                     Undo.DestroyObjectImmediate(child);
@@ -336,6 +416,7 @@ namespace Evacuaciones.EditorTools
             }
         }
 
+        // Metodo ConstruirPiso: ejecuta esta parte del sistema usando los parametros recibidos (int piso, Transform pisosParent, AssetsProyecto assets).
         private static void ConstruirPiso(int piso, Transform pisosParent, AssetsProyecto assets)
         {
             float floorY = (piso - 1) * AlturaPiso;
@@ -353,25 +434,30 @@ namespace Evacuaciones.EditorTools
                     bool esCajaPrincipal = (col == 0 && row == 2); // (3, 15)
                     bool esCajaEmergencia = (col == 2 && row == 0); // (15, 3)
 
+                    // Comprueba la condicion (piso >= 2 && esCajaPrincipal) antes de ejecutar este bloque y evita estados no validos.
                     if (piso >= 2 && esCajaPrincipal)
                     {
                         // Descanso sur [12.0, 13.7] abierto hacia el pasillo y hacia la subida siguiente
                         CrearBloque("Losa_Descanso_EscPrincipal_P" + piso, losasParent.transform,
+                            // Metodo Vector3: ejecuta esta parte del sistema usando los parametros recibidos (3f, floorY - 0.1f, 12.85f).
                             new Vector3(3f, floorY - 0.1f, 12.85f), new Vector3(6.0f, 0.2f, 1.7f),
                             assets.MatPiso, assets.LayerEscenario, true);
                         continue;
                     }
 
+                    // Comprueba la condicion (piso >= 2 && esCajaEmergencia) antes de ejecutar este bloque y evita estados no validos.
                     if (piso >= 2 && esCajaEmergencia)
                     {
                         // Descanso norte [4.3, 6.0] abierto hacia el pasillo
                         CrearBloque("Losa_Descanso_EscEmergencia_P" + piso, losasParent.transform,
+                            // Metodo Vector3: ejecuta esta parte del sistema usando los parametros recibidos (15f, floorY - 0.1f, 5.15f).
                             new Vector3(15f, floorY - 0.1f, 5.15f), new Vector3(6.0f, 0.2f, 1.7f),
                             assets.MatPiso, assets.LayerEscenario, true);
                         continue;
                     }
 
                     InstanciarPrefab(assets.PisoPrefab, $"Piso_6x6_C{col}_R{row}",
+                        // Metodo Vector3: ejecuta esta parte del sistema usando los parametros recibidos (cx, floorY - 0.1f, cz).
                         losasParent.transform, new Vector3(cx, floorY - 0.1f, cz), Vector3.zero);
                 }
             }
@@ -385,13 +471,16 @@ namespace Evacuaciones.EditorTools
             {
                 float cz = CentrosZ[row];
                 InstanciarPrefab(assets.ParedPrefab, $"Pared_Oeste_R{row}",
+                    // Metodo Vector3: ejecuta esta parte del sistema usando los parametros recibidos (0f, wallY, cz).
                     paredesParent.transform, new Vector3(0f, wallY, cz), new Vector3(0f, 90f, 0f));
 
+                // Comprueba la condicion (piso == 1 && row == 1) antes de ejecutar este bloque y evita estados no validos.
                 if (piso == 1 && row == 1)
                 {
                     InstanciarPrefab(assets.ParedPuertaPrefab, "Salida_Principal_Puerta",
                         paredesParent.transform, new Vector3(24f, wallY, cz), new Vector3(0f, 90f, 0f));
                 }
+                // Metodo if: ejecuta esta parte del sistema usando los parametros recibidos (piso == 1 && row == 0).
                 else if (piso == 1 && row == 0)
                 {
                     InstanciarPrefab(assets.ParedPuertaPrefab, "Salida_Emergencia_Puerta",
@@ -409,23 +498,28 @@ namespace Evacuaciones.EditorTools
             {
                 float cx = CentrosX[col];
                 InstanciarPrefab(assets.ParedPrefab, $"Pared_Sur_C{col}",
+                    // Metodo Vector3: ejecuta esta parte del sistema usando los parametros recibidos (cx, wallY, 0f).
                     paredesParent.transform, new Vector3(cx, wallY, 0f), Vector3.zero);
                 InstanciarPrefab(assets.ParedPrefab, $"Pared_Norte_C{col}",
+                    // Metodo Vector3: ejecuta esta parte del sistema usando los parametros recibidos (cx, wallY, 18f).
                     paredesParent.transform, new Vector3(cx, wallY, 18f), Vector3.zero);
             }
 
             // Divisiones del pasillo Sur (z=6): puertas en cols 0, 1, 3; abierto en col 2 (Escalera Emergencia)
             for (int col = 0; col < CentrosX.Length; col++)
             {
+                // Comprueba la condicion (col == 2) antes de ejecutar este bloque y evita estados no validos.
                 if (col == 2) continue;
                 float cx = CentrosX[col];
                 InstanciarPrefab(assets.ParedPuertaPrefab, $"Pared_PasilloSur_C{col}",
+                    // Metodo Vector3: ejecuta esta parte del sistema usando los parametros recibidos (cx, wallY, 6f).
                     paredesParent.transform, new Vector3(cx, wallY, 6f), Vector3.zero);
             }
 
             // Divisiones del pasillo Norte (z=12): puertas en cols 1, 2, 3; abierto en col 0 (Escalera Principal)
             for (int col = 0; col < CentrosX.Length; col++)
             {
+                // Comprueba la condicion (col == 0) antes de ejecutar este bloque y evita estados no validos.
                 if (col == 0) continue;
                 float cx = CentrosX[col];
                 InstanciarPrefab(assets.ParedPuertaPrefab, $"Pared_PasilloNorte_C{col}",
@@ -500,6 +594,7 @@ namespace Evacuaciones.EditorTools
                 GameObject a103 = CrearMarcadorEspacio("Aula_103", espaciosParent.transform, new Vector3(21f, floorY, 15f), assets.LayerEscenario);
                 ConstruirMobiliarioAula(a103.transform, floorY, 21f, 15f, false, assets);
             }
+            // Metodo if: ejecuta esta parte del sistema usando los parametros recibidos (piso == 2).
             else if (piso == 2)
             {
                 GameObject labComputo = CrearMarcadorEspacio("Laboratorio_Computo", espaciosParent.transform, new Vector3(12f, floorY, 15f), assets.LayerEscenario);
@@ -517,6 +612,7 @@ namespace Evacuaciones.EditorTools
                 GameObject a204 = CrearMarcadorEspacio("Aula_204", espaciosParent.transform, new Vector3(21f, floorY, 3f), assets.LayerEscenario);
                 ConstruirMobiliarioAula(a204.transform, floorY, 21f, 3f, false, assets);
             }
+            // Metodo if: ejecuta esta parte del sistema usando los parametros recibidos (piso == 3).
             else if (piso == 3)
             {
                 GameObject a301 = CrearMarcadorEspacio("Aula_301", espaciosParent.transform, new Vector3(9f, floorY, 15f), assets.LayerEscenario);
@@ -537,6 +633,7 @@ namespace Evacuaciones.EditorTools
                 GameObject a306 = CrearMarcadorEspacio("Aula_306", espaciosParent.transform, new Vector3(21f, floorY, 3f), assets.LayerEscenario);
                 ConstruirMobiliarioAula(a306.transform, floorY, 21f, 3f, false, assets);
             }
+            // Metodo if: ejecuta esta parte del sistema usando los parametros recibidos (piso == 4).
             else if (piso == 4)
             {
                 GameObject labRedes = CrearMarcadorEspacio("Laboratorio_Redes", espaciosParent.transform, new Vector3(12f, floorY, 15f), assets.LayerEscenario);
@@ -735,11 +832,14 @@ namespace Evacuaciones.EditorTools
                 peldano.transform.localScale = new Vector3(ancho, alturaVisual, stepRun + 0.02f);
                 peldano.layer = assets.LayerEscenario;
 
+                // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
                 Collider c = peldano.GetComponent<Collider>();
                 if (c != null)
                     Object.DestroyImmediate(c);
 
+                // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
                 Renderer r = peldano.GetComponent<Renderer>();
+                // Comprueba la condicion (r != null) antes de ejecutar este bloque y evita estados no validos.
                 if (r != null)
                     r.sharedMaterial = assets.MatPiso;
 
@@ -754,6 +854,7 @@ namespace Evacuaciones.EditorTools
             rampa.transform.position = (inicio + fin) * 0.5f;
             rampa.transform.rotation = Quaternion.LookRotation(delta.normalized, Vector3.up);
 
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             BoxCollider bc = rampa.AddComponent<BoxCollider>();
             float grosor = 0.16f;
             bc.size = new Vector3(ancho, grosor, delta.magnitude);
@@ -790,8 +891,10 @@ namespace Evacuaciones.EditorTools
             float[] offsetsZ = { -1.4f, 0.2f };
             float[] offsetsX = { -1.6f, 0.8f };
             int idx = 1;
+            // Recorre uno por uno los elementos de la coleccion (float ox in offsetsX).
             foreach (float ox in offsetsX)
             {
+                // Recorre uno por uno los elementos de la coleccion (float oz in offsetsZ).
                 foreach (float oz in offsetsZ)
                 {
                     CrearBloque("Pupitre_" + idx++, parent,
@@ -817,6 +920,7 @@ namespace Evacuaciones.EditorTools
 
             // Dos mesones largos laterales / islas con amplio pasillo entre x=9 y x=15 y alrededor
             float[] islasX = { cx - 3.6f, cx + 0.2f, cx + 3.6f };
+            // Repite este bloque controlando el indice del ciclo (int i = 0; i < islasX.Length; i++).
             for (int i = 0; i < islasX.Length; i++)
             {
                 float ix = islasX[i];
@@ -862,6 +966,7 @@ namespace Evacuaciones.EditorTools
             float[] patioZ = { 0f, 6f, 12f, 18f };
             for (int c = 0; c < patioX.Length; c++)
             {
+                // Repite este bloque controlando el indice del ciclo (int r = 0; r < patioZ.Length; r++).
                 for (int r = 0; r < patioZ.Length; r++)
                 {
                     InstanciarPrefab(assets.PisoPrefab, $"Patio_6x6_C{c}_R{r}",
@@ -903,12 +1008,29 @@ namespace Evacuaciones.EditorTools
                 new Vector3(24f, muroY, 19.5f), new Vector3(0.2f, muroAltura, 3.0f),
                 assets.MatPared, assets.LayerEscenario, true);
 
-            // Punto de encuentro en el centro del patio
-            GameObject puntoEncuentro = new GameObject("PuntoEncuentro");
+            // Punto de encuentro en el centro del patio (reutiliza instancia existente para conservar referencias)
+            Transform puntoTr = raizEdificio.Find("PuntoEncuentro");
+            GameObject puntoEncuentro;
+            // Comprueba la condicion (puntoTr != null) antes de ejecutar este bloque y evita estados no validos.
+            if (puntoTr != null)
+            {
+                puntoEncuentro = puntoTr.gameObject;
+                Undo.SetTransformParent(puntoEncuentro.transform, patio.transform, "Reubicar PuntoEncuentro");
+                // Repite este bloque controlando el indice del ciclo (int i = puntoEncuentro.transform.childCount - 1; i >= 0; i--).
+                for (int i = puntoEncuentro.transform.childCount - 1; i >= 0; i--)
+                {
+                    Undo.DestroyObjectImmediate(puntoEncuentro.transform.GetChild(i).gameObject);
+                }
+            }
+            else
+            {
+                puntoEncuentro = new GameObject("PuntoEncuentro");
+                puntoEncuentro.transform.SetParent(patio.transform, false);
+                Undo.RegisterCreatedObjectUndo(puntoEncuentro, "Crear PuntoEncuentro");
+            }
             puntoEncuentro.layer = assets.LayerEscenario;
-            puntoEncuentro.transform.SetParent(patio.transform, false);
             puntoEncuentro.transform.position = new Vector3(33f, 0f, 6f);
-            Undo.RegisterCreatedObjectUndo(puntoEncuentro, "Crear PuntoEncuentro");
+            puntoEncuentro.transform.rotation = Quaternion.identity;
 
             // Marca visual verde en el suelo (sin collider para pisado plano)
             CrearBloque("Zona_Segura_Marca", puntoEncuentro.transform,
@@ -945,6 +1067,7 @@ namespace Evacuaciones.EditorTools
             go.transform.SetParent(parent, false);
             go.transform.position = pos;
 
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             Light l = go.AddComponent<Light>();
             l.type = LightType.Point;
             l.color = new Color(1f, 0.96f, 0.88f);
@@ -968,11 +1091,14 @@ namespace Evacuaciones.EditorTools
             jugador.transform.position = new Vector3(3.0f, 0.05f, 3.0f);
             jugador.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
 
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             LimiteEscenario limite = jugador.GetComponent<LimiteEscenario>();
+            // Comprueba la condicion (limite != null) antes de ejecutar este bloque y evita estados no validos.
             if (limite != null)
             {
                 SerializedObject so = new SerializedObject(limite);
                 SerializedProperty propBounds = so.FindProperty("limites");
+                // Comprueba la condicion (propBounds != null) antes de ejecutar este bloque y evita estados no validos.
                 if (propBounds != null)
                 {
                     // Cubre X in [-2, 44], Y in [-4.5, 17.5], Z in [-6, 24]
@@ -1034,14 +1160,18 @@ namespace Evacuaciones.EditorTools
             go.transform.position = pos;
             go.transform.localScale = scale;
 
+            // Comprueba la condicion (!conCollider) antes de ejecutar este bloque y evita estados no validos.
             if (!conCollider)
             {
+                // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
                 Collider c = go.GetComponent<Collider>();
                 if (c != null)
                     Object.DestroyImmediate(c);
             }
 
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             Renderer r = go.GetComponent<Renderer>();
+            // Comprueba la condicion (r != null && mat != null) antes de ejecutar este bloque y evita estados no validos.
             if (r != null && mat != null)
                 r.sharedMaterial = mat;
 

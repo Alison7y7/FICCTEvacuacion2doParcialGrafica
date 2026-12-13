@@ -1,3 +1,5 @@
+// DEFENSA: Prepara los focos de incendio, humo, extintores y zonas de peligro de la escena.
+// Sus parametros controlan posiciones, propagacion y referencias sin ejecutar el simulacro en el editor.
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -27,20 +29,28 @@ namespace Evacuaciones.EditorTools
         private const string MatHumoPath = "Assets/Materiales/Mat_Humo.mat";
         private const string MatExtintorOscuroPath = "Assets/Materiales/Mat_Extintor_Oscuro.mat";
 
-        [MenuItem("FICCT/Configurar Incendio y Extintores")]
+        [MenuItem("FICCT/Fases Individuales/Configurar Incendio y Extintores")]
         public static void ConfigurarTodo()
         {
+            ConfigurarTodoInterno(true);
+        }
+
+        public static bool ConfigurarTodoInterno(bool ejecutarValidacion)
+        {
+            // Comprueba la condicion (EditorApplication.isPlayingOrWillChangePlaymode) antes de ejecutar este bloque y evita estados no validos.
             if (EditorApplication.isPlayingOrWillChangePlaymode)
             {
                 Debug.LogWarning("[FICCT-Incendio] Sal del Modo Play antes de ejecutar esta configuracion.");
-                return;
+                return false;
             }
 
             Scene escena = SceneManager.GetActiveScene();
+            // Comprueba la condicion (!escena.IsValid() || escena.path != EscenaPrincipalPath) antes de ejecutar este bloque y evita estados no validos.
             if (!escena.IsValid() || escena.path != EscenaPrincipalPath)
             {
+                // Comprueba la condicion (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) antes de ejecutar este bloque y evita estados no validos.
                 if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
-                    return;
+                    return false;
 
                 escena = EditorSceneManager.OpenScene(EscenaPrincipalPath, OpenSceneMode.Single);
             }
@@ -57,16 +67,17 @@ namespace Evacuaciones.EditorTools
                 fuego1Go == null || fuego2Go == null || hud == null)
             {
                 Debug.LogError("[FICCT-Incendio] Faltan objetos base en Escenario.unity (Jugador, Emergencia, Fuego_1, Fuego_2, HumoAmbiente o HUD).");
-                return;
+                return false;
             }
 
             GameObject fuegoPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabFuegoPath);
             Material matRojo = AssetDatabase.LoadAssetAtPath<Material>(MatAlarmaPath);
             Material matHumo = AssetDatabase.LoadAssetAtPath<Material>(MatHumoPath);
+            // Comprueba la condicion (fuegoPrefab == null || matRojo == null || matHumo == null) antes de ejecutar este bloque y evita estados no validos.
             if (fuegoPrefab == null || matRojo == null || matHumo == null)
             {
                 Debug.LogError("[FICCT-Incendio] No se pudieron cargar Fuego.prefab, Mat_Alarma.mat o Mat_Humo.mat.");
-                return;
+                return false;
             }
 
             Undo.IncrementCurrentGroup();
@@ -81,8 +92,10 @@ namespace Evacuaciones.EditorTools
 
             // 2. Jugador: Crouch (ControladorPrimeraPersona) + Extintor en primera persona (SistemaExtintor)
             Transform mainCam = jugador.transform.Find("Main Camera");
+            // Obtiene o ajusta la camara usada para la vista del jugador y los elementos que deben mirarla.
             if (mainCam == null && Camera.main != null)
             {
+                // Obtiene o ajusta la camara usada para la vista del jugador y los elementos que deben mirarla.
                 mainCam = Camera.main.transform;
             }
             ControladorPrimeraPersona controlador = ConfigurarAgacharseEnJugador(jugador);
@@ -90,10 +103,13 @@ namespace Evacuaciones.EditorTools
 
             // 3. HumoAmbiente y Zonas de Humo + Focos de Fuego (iniciales + 10 potenciales)
             SaludJugador saludJugador = jugador.GetComponent<SaludJugador>();
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             HumoAmbiente humoAmbiente = humoGo.GetComponent<HumoAmbiente>();
             ConfigurarHumoAmbiente(humoAmbiente, controlador, saludJugador);
 
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             Fuego fuego1 = fuego1Go.GetComponent<Fuego>();
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             Fuego fuego2 = fuego2Go.GetComponent<Fuego>();
             List<Fuego> focosPotenciales = CrearFocosPotenciales(emergencia.transform, fuegoPrefab);
 
@@ -103,6 +119,7 @@ namespace Evacuaciones.EditorTools
 
             ConfigurarFuego(fuego1, EstadoFuego.Pequeno, puedeCrecer: true, tiempoCrecimiento: 45f);
             ConfigurarFuego(fuego2, EstadoFuego.Grande, puedeCrecer: false, tiempoCrecimiento: 35f);
+            // Repite este bloque controlando el indice del ciclo (int i = 0; i < focosPotenciales.Count; i++).
             for (int i = 0; i < focosPotenciales.Count; i++)
             {
                 ConfigurarFuego(focosPotenciales[i], EstadoFuego.Pequeno, puedeCrecer: true, tiempoCrecimiento: 35f);
@@ -120,15 +137,37 @@ namespace Evacuaciones.EditorTools
             EditorSceneManager.SaveScene(escena);
 
             Debug.Log("[FICCT-Incendio] Configuracion de extintores, fuegos, propagacion, humo, agacharse y HUD guardada correctamente.");
-            ValidarTodo();
+            // Comprueba la condicion (ejecutarValidacion) antes de ejecutar este bloque y evita estados no validos.
+            if (ejecutarValidacion)
+            {
+                ValidarTodo();
+            }
+            return true;
         }
 
-        [MenuItem("FICCT/Validar Incendio y Extintores")]
+        [MenuItem("FICCT/Fases Individuales/Validar Incendio y Extintores")]
         public static void ValidarTodo()
         {
-            Scene escena = SceneManager.GetActiveScene();
             List<string> errores = new List<string>();
             List<string> info = new List<string>();
+            ValidarInterno(info, errores);
+
+            // Recorre uno por uno los elementos de la coleccion (string line in info).
+            foreach (string line in info)
+                Debug.Log("[FICCT-Incendio-Validacion] " + line);
+
+            // Comprueba la condicion (errores.Count == 0) antes de ejecutar este bloque y evita estados no validos.
+            if (errores.Count == 0)
+                Debug.Log("[FICCT-Incendio-Validacion] EXITO: Extintores, fuegos pequeno/grande, propagacion, humo, agacharse y HUD validados correctamente.");
+            else
+                // Recorre uno por uno los elementos de la coleccion (string err in errores).
+                foreach (string err in errores)
+                    Debug.LogError("[FICCT-Incendio-Validacion] ERROR: " + err);
+        }
+
+        public static void ValidarInterno(List<string> info, List<string> errores)
+        {
+            Scene escena = SceneManager.GetActiveScene();
 
             // 1. Verificar Prefab Extintor y distribucion en los 4 pisos
             if (AssetDatabase.LoadAssetAtPath<GameObject>(PrefabExtintorPath) == null)
@@ -138,27 +177,33 @@ namespace Evacuaciones.EditorTools
 
             ExtintorRecogible[] extintores = Object.FindObjectsByType<ExtintorRecogible>();
             int[] extPorPiso = new int[4];
+            // Repite este bloque controlando el indice del ciclo (int i = 0; i < extintores.Length; i++).
             for (int i = 0; i < extintores.Length; i++)
             {
                 int piso = Mathf.Clamp(Mathf.RoundToInt(extintores[i].transform.position.y / 3.2f), 0, 3);
                 extPorPiso[piso]++;
             }
             info.Add($"Extintores en escena: {extintores.Length} -> P1:{extPorPiso[0]}, P2:{extPorPiso[1]}, P3:{extPorPiso[2]}, P4:{extPorPiso[3]}.");
+            // Repite este bloque controlando el indice del ciclo (int p = 0; p < 4; p++).
             for (int p = 0; p < 4; p++)
             {
+                // Comprueba la condicion (extPorPiso[p] < 1) antes de ejecutar este bloque y evita estados no validos.
                 if (extPorPiso[p] < 1)
                     errores.Add($"Falta al menos 1 extintor en Piso {p + 1}.");
             }
 
             // 2. Verificar Jugador (ControladorPrimeraPersona + SistemaExtintor + SaludJugador + SistemaInteraccion)
             GameObject jugador = GameObject.Find("Jugador");
+            // Comprueba la condicion (jugador == null) antes de ejecutar este bloque y evita estados no validos.
             if (jugador == null)
             {
                 errores.Add("No existe Jugador.");
             }
             else
             {
+                // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
                 ControladorPrimeraPersona ctrl = jugador.GetComponent<ControladorPrimeraPersona>();
+                // Comprueba la condicion (ctrl == null) antes de ejecutar este bloque y evita estados no validos.
                 if (ctrl == null)
                 {
                     errores.Add("Jugador no tiene ControladorPrimeraPersona.");
@@ -166,12 +211,15 @@ namespace Evacuaciones.EditorTools
                 else
                 {
                     SerializedObject soCtrl = new SerializedObject(ctrl);
+                    // Comprueba la condicion (soCtrl.FindProperty("accionAgacharse").objectReferenceValue == null) antes de ejecutar este bloque y evita estados no validos.
                     if (soCtrl.FindProperty("accionAgacharse").objectReferenceValue == null)
                         errores.Add("ControladorPrimeraPersona no tiene accionAgacharse (Player/Crouch) asignada.");
                     info.Add("Velocidad agachado configurada: " + soCtrl.FindProperty("velocidadAgachado").floatValue + " m/s.");
                 }
 
+                // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
                 SistemaExtintor sExt = jugador.GetComponent<SistemaExtintor>();
+                // Comprueba la condicion (sExt == null) antes de ejecutar este bloque y evita estados no validos.
                 if (sExt == null)
                 {
                     errores.Add("Jugador no tiene SistemaExtintor.");
@@ -179,18 +227,25 @@ namespace Evacuaciones.EditorTools
                 else
                 {
                     SerializedObject soExt = new SerializedObject(sExt);
+                    // Obtiene o ajusta la camara usada para la vista del jugador y los elementos que deben mirarla.
                     if (soExt.FindProperty("camara").objectReferenceValue == null)
                         errores.Add("SistemaExtintor no tiene camara asignada.");
+                    // Comprueba la condicion (soExt.FindProperty("accionDisparar").objectReferenceValue == null) antes de ejecutar este bloque y evita estados no validos.
                     if (soExt.FindProperty("accionDisparar").objectReferenceValue == null)
                         errores.Add("SistemaExtintor no tiene accionDisparar (Player/Attack) asignada.");
+                    // Comprueba la condicion (soExt.FindProperty("modeloPrimeraPersona").objectReferenceValue == null) antes de ejecutar este bloque y evita estados no validos.
                     if (soExt.FindProperty("modeloPrimeraPersona").objectReferenceValue == null)
                         errores.Add("SistemaExtintor no tiene modeloPrimeraPersona asignado.");
+                    // Comprueba la condicion (soExt.FindProperty("particulasAgente").objectReferenceValue == null) antes de ejecutar este bloque y evita estados no validos.
                     if (soExt.FindProperty("particulasAgente").objectReferenceValue == null)
+                        // Configura o controla un ParticleSystem, usado para representar fuego, humo o descarga del extintor.
                         errores.Add("SistemaExtintor no tiene particulasAgente (ParticleSystem) asignado.");
                 }
 
+                // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
                 if (jugador.GetComponent<SistemaInteraccion>() == null)
                     errores.Add("Jugador perdio SistemaInteraccion.");
+                // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
                 if (jugador.GetComponent<SaludJugador>() == null)
                     errores.Add("Jugador perdio SaludJugador.");
             }
@@ -198,19 +253,24 @@ namespace Evacuaciones.EditorTools
             // 3. Verificar Fuego_1, Fuego_2, focos de propagacion y ZonasHumo
             Fuego[] fuegos = Object.FindObjectsByType<Fuego>();
             int fuegosConZonaHumo = 0;
+            // Repite este bloque controlando el indice del ciclo (int i = 0; i < fuegos.Length; i++).
             for (int i = 0; i < fuegos.Length; i++)
             {
                 SerializedObject soF = new SerializedObject(fuegos[i]);
+                // Comprueba la condicion (soF.FindProperty("zonaHumoAsociada").objectReferenceValue != null) antes de ejecutar este bloque y evita estados no validos.
                 if (soF.FindProperty("zonaHumoAsociada").objectReferenceValue != null)
                     fuegosConZonaHumo++;
             }
             info.Add($"Focos de fuego totales: {fuegos.Length} ({fuegosConZonaHumo} con ZonaHumo vinculada).");
+            // Comprueba la condicion (fuegos.Length < 6) antes de ejecutar este bloque y evita estados no validos.
             if (fuegos.Length < 6)
                 errores.Add("Se esperan al menos 6 focos de fuego (iniciales + propagacion); encontrados: " + fuegos.Length);
+            // Comprueba la condicion (fuegosConZonaHumo < fuegos.Length) antes de ejecutar este bloque y evita estados no validos.
             if (fuegosConZonaHumo < fuegos.Length)
                 errores.Add($"Hay {fuegos.Length - fuegosConZonaHumo} focos de fuego sin ZonaHumo vinculada.");
 
             GameObject propGo = GameObject.Find("Emergencia/PropagadorFuego");
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             PropagadorFuego prop = propGo != null ? propGo.GetComponent<PropagadorFuego>() : null;
             if (prop == null)
             {
@@ -219,17 +279,22 @@ namespace Evacuaciones.EditorTools
             else
             {
                 SerializedObject soProp = new SerializedObject(prop);
+                // Comprueba la condicion (soProp.FindProperty("gestorEmergencia").objectReferenceValue == null) antes de ejecutar este bloque y evita estados no validos.
                 if (soProp.FindProperty("gestorEmergencia").objectReferenceValue == null)
                     errores.Add("PropagadorFuego no tiene gestorEmergencia asignado.");
+                // Comprueba la condicion (soProp.FindProperty("saludJugador").objectReferenceValue == null) antes de ejecutar este bloque y evita estados no validos.
                 if (soProp.FindProperty("saludJugador").objectReferenceValue == null)
                     errores.Add("PropagadorFuego no tiene saludJugador asignado.");
+                // Comprueba la condicion (soProp.FindProperty("focosPotenciales").arraySize < 4) antes de ejecutar este bloque y evita estados no validos.
                 if (soProp.FindProperty("focosPotenciales").arraySize < 4)
                     errores.Add("PropagadorFuego tiene pocos focos potenciales configurados.");
             }
 
             // 4. HumoAmbiente
             GameObject humoGo = GameObject.Find("Emergencia/HumoAmbiente");
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             HumoAmbiente ha = humoGo != null ? humoGo.GetComponent<HumoAmbiente>() : null;
+            // Comprueba la condicion (ha == null) antes de ejecutar este bloque y evita estados no validos.
             if (ha == null)
             {
                 errores.Add("Falta HumoAmbiente.");
@@ -237,8 +302,10 @@ namespace Evacuaciones.EditorTools
             else
             {
                 SerializedObject soHa = new SerializedObject(ha);
+                // Comprueba la condicion (soHa.FindProperty("controlador").objectReferenceValue == null) antes de ejecutar este bloque y evita estados no validos.
                 if (soHa.FindProperty("controlador").objectReferenceValue == null)
                     errores.Add("HumoAmbiente no tiene referencia a ControladorPrimeraPersona.");
+                // Comprueba la condicion (soHa.FindProperty("saludJugador").objectReferenceValue == null) antes de ejecutar este bloque y evita estados no validos.
                 if (soHa.FindProperty("saludJugador").objectReferenceValue == null)
                     errores.Add("HumoAmbiente no tiene referencia a SaludJugador.");
                 info.Add($"Dano humo configurado -> De pie: {ha.DanoDePiePorSegundo}/s | Agachado: {ha.DanoAgachadoPorSegundo}/s.");
@@ -246,7 +313,9 @@ namespace Evacuaciones.EditorTools
 
             // 5. HUD
             GameObject hud = GameObject.Find("HUD");
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             HudEmergencia hudEm = hud != null ? hud.GetComponent<HudEmergencia>() : null;
+            // Comprueba la condicion (hudEm == null) antes de ejecutar este bloque y evita estados no validos.
             if (hudEm == null)
             {
                 errores.Add("HUD no tiene componente HudEmergencia.");
@@ -254,6 +323,7 @@ namespace Evacuaciones.EditorTools
             else
             {
                 SerializedObject soHud = new SerializedObject(hudEm);
+                // Comprueba la condicion (soHud.FindProperty("sistemaExtintor") antes de ejecutar este bloque y evita estados no validos.
                 if (soHud.FindProperty("sistemaExtintor").objectReferenceValue == null ||
                     soHud.FindProperty("controlador").objectReferenceValue == null ||
                     soHud.FindProperty("humoAmbiente").objectReferenceValue == null)
@@ -265,39 +335,37 @@ namespace Evacuaciones.EditorTools
             // 6. Conservacion de NPCs y NavMesh
             PersonaEvacuando[] npcs = Object.FindObjectsByType<PersonaEvacuando>();
             info.Add("NPCs conservados en escena: " + npcs.Length);
+            // Comprueba la condicion (npcs.Length < 24) antes de ejecutar este bloque y evita estados no validos.
             if (npcs.Length < 24)
                 errores.Add("Se perdieron NPCs (encontrados " + npcs.Length + "/24).");
 
             GameObject edificio = GameObject.Find("Edificio");
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             var navSurface = edificio != null ? edificio.GetComponent<Unity.AI.Navigation.NavMeshSurface>() : null;
+            // Comprueba la condicion (navSurface == null || navSurface.navMeshData == null) antes de ejecutar este bloque y evita estados no validos.
             if (navSurface == null || navSurface.navMeshData == null)
                 errores.Add("Se perdio el NavMeshSurface horneado en Edificio.");
 
             // 7. Missing scripts
             int missingScripts = 0;
+            // Recorre uno por uno los elementos de la coleccion (GameObject root in escena.GetRootGameObjects()).
             foreach (GameObject root in escena.GetRootGameObjects())
             {
+                // Recorre uno por uno los elementos de la coleccion (Transform t in root.GetComponentsInChildren<Transform>(true)).
                 foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
                 {
                     missingScripts += GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(t.gameObject);
                 }
             }
+            // Comprueba la condicion (missingScripts > 0) antes de ejecutar este bloque y evita estados no validos.
             if (missingScripts > 0)
                 errores.Add("Se detectaron " + missingScripts + " componentes con script faltante.");
-
-            foreach (string line in info)
-                Debug.Log("[FICCT-Incendio-Validacion] " + line);
-
-            if (errores.Count == 0)
-                Debug.Log("[FICCT-Incendio-Validacion] EXITO: Extintores, fuegos pequeno/grande, propagacion, humo, agacharse y HUD validados correctamente.");
-            else
-                foreach (string err in errores)
-                    Debug.LogError("[FICCT-Incendio-Validacion] ERROR: " + err);
         }
 
         private static Material ObtenerOCrearMaterialOscuro(Material plantillaUrp)
         {
             Material mat = AssetDatabase.LoadAssetAtPath<Material>(MatExtintorOscuroPath);
+            // Comprueba la condicion (mat == null) antes de ejecutar este bloque y evita estados no validos.
             if (mat == null)
             {
                 mat = new Material(plantillaUrp.shader);
@@ -317,10 +385,12 @@ namespace Evacuaciones.EditorTools
             int layerInteractuable = LayerMask.NameToLayer("Interactuable");
             tempRoot.layer = layerInteractuable >= 0 ? layerInteractuable : 0;
 
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             BoxCollider col = tempRoot.AddComponent<BoxCollider>();
             col.center = new Vector3(0f, 0.36f, 0f);
             col.size = new Vector3(0.38f, 0.75f, 0.38f);
 
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             tempRoot.AddComponent<ExtintorRecogible>();
 
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(tempRoot, PrefabExtintorPath);
@@ -372,12 +442,14 @@ namespace Evacuaciones.EditorTools
             go.transform.localRotation = Quaternion.Euler(localEuler);
             go.transform.localScale = localScale;
 
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             Collider col = go.GetComponent<Collider>();
             if (col != null)
             {
                 Object.DestroyImmediate(col);
             }
 
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             Renderer r = go.GetComponent<Renderer>();
             if (r != null && mat != null)
             {
@@ -420,6 +492,7 @@ namespace Evacuaciones.EditorTools
 
         private static ControladorPrimeraPersona ConfigurarAgacharseEnJugador(GameObject jugador)
         {
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             ControladorPrimeraPersona ctrl = jugador.GetComponent<ControladorPrimeraPersona>();
             InputActionReference crouchRef = BuscarInputAction("Crouch");
 
@@ -466,26 +539,32 @@ namespace Evacuaciones.EditorTools
             psGo.transform.localPosition = new Vector3(0.10f, 0.48f, 0.24f);
             psGo.transform.localRotation = Quaternion.identity;
 
+            // Configura o controla un ParticleSystem, usado para representar fuego, humo o descarga del extintor.
             ParticleSystem ps = psGo.AddComponent<ParticleSystem>();
+            // Configura o controla un ParticleSystem, usado para representar fuego, humo o descarga del extintor.
             ParticleSystem.MainModule main = ps.main;
             main.duration = 1f;
             main.loop = true;
             main.playOnAwake = false;
             main.startLifetime = 0.45f;
             main.startSpeed = 7.5f;
+            // Configura o controla un ParticleSystem, usado para representar fuego, humo o descarga del extintor.
             main.startSize = new ParticleSystem.MinMaxCurve(0.12f, 0.24f);
             main.startColor = new Color(0.90f, 0.95f, 1.0f, 0.65f);
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.maxParticles = 60;
 
+            // Configura o controla un ParticleSystem, usado para representar fuego, humo o descarga del extintor.
             ParticleSystem.EmissionModule em = ps.emission;
             em.rateOverTime = 45f;
 
+            // Configura o controla un ParticleSystem, usado para representar fuego, humo o descarga del extintor.
             ParticleSystem.ShapeModule shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Cone;
             shape.angle = 9f;
             shape.radius = 0.03f;
 
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             ParticleSystemRenderer psRend = psGo.GetComponent<ParticleSystemRenderer>();
             if (psRend != null)
             {
@@ -495,9 +574,11 @@ namespace Evacuaciones.EditorTools
             modeloFp.SetActive(false);
             Undo.RegisterCreatedObjectUndo(modeloFp, "Crear Extintor Primera Persona");
 
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             SistemaExtintor sistema = jugador.GetComponent<SistemaExtintor>();
             if (sistema == null)
             {
+                // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
                 sistema = Undo.AddComponent<SistemaExtintor>(jugador);
             }
 
@@ -513,6 +594,7 @@ namespace Evacuaciones.EditorTools
             so.FindProperty("accionDisparar").objectReferenceValue = BuscarInputAction("Attack");
             so.FindProperty("modeloPrimeraPersona").objectReferenceValue = modeloFp;
             so.FindProperty("particulasAgente").objectReferenceValue = ps;
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             so.FindProperty("saludJugador").objectReferenceValue = jugador.GetComponent<SaludJugador>();
             so.FindProperty("capasParedes").intValue = maskParedes;
             so.ApplyModifiedProperties();
@@ -568,6 +650,7 @@ namespace Evacuaciones.EditorTools
                 go.transform.position = puntos[i].pos;
                 go.transform.rotation = Quaternion.identity;
                 Undo.RegisterCreatedObjectUndo(go, "Crear " + puntos[i].nombre);
+                // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
                 lista.Add(go.GetComponent<Fuego>());
             }
 
@@ -596,11 +679,13 @@ namespace Evacuaciones.EditorTools
                 if (fuego == null) continue;
 
                 GameObject zonaGo = new GameObject("ZonaHumo_" + fuego.name);
+                // Lanza un Raycast desde un punto y comprueba si encuentra un objeto valido dentro del alcance.
                 zonaGo.layer = 2; // Ignore Raycast para no interferir con Raycasts de interaccion o extintor
                 zonaGo.transform.SetParent(root.transform, false);
                 zonaGo.transform.position = fuego.transform.position;
                 Undo.RegisterCreatedObjectUndo(zonaGo, "Crear ZonaHumo");
 
+                // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
                 BoxCollider bc = zonaGo.AddComponent<BoxCollider>();
                 bc.isTrigger = true;
                 bc.size = new Vector3(5.4f, 2.8f, 5.4f);
@@ -608,30 +693,36 @@ namespace Evacuaciones.EditorTools
 
                 // Particulas ligeras de humo por zona compatibles con URP y AMD Radeon Vega 8
                 ParticleSystem ps = zonaGo.AddComponent<ParticleSystem>();
+                // Configura o controla un ParticleSystem, usado para representar fuego, humo o descarga del extintor.
                 ParticleSystem.MainModule main = ps.main;
                 main.duration = 4f;
                 main.loop = true;
                 main.playOnAwake = false;
                 main.startLifetime = 3.0f;
                 main.startSpeed = 0.25f;
+                // Configura o controla un ParticleSystem, usado para representar fuego, humo o descarga del extintor.
                 main.startSize = new ParticleSystem.MinMaxCurve(1.6f, 2.5f);
                 main.startColor = new Color(0.26f, 0.26f, 0.28f, 0.34f);
                 main.maxParticles = 24;
 
+                // Configura o controla un ParticleSystem, usado para representar fuego, humo o descarga del extintor.
                 ParticleSystem.EmissionModule em = ps.emission;
                 em.rateOverTime = 8f;
 
+                // Configura o controla un ParticleSystem, usado para representar fuego, humo o descarga del extintor.
                 ParticleSystem.ShapeModule shape = ps.shape;
                 shape.shapeType = ParticleSystemShapeType.Box;
                 shape.scale = new Vector3(4.2f, 1.0f, 4.2f);
                 shape.position = new Vector3(0f, 1.3f, 0f);
 
+                // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
                 ParticleSystemRenderer psRend = zonaGo.GetComponent<ParticleSystemRenderer>();
                 if (psRend != null)
                 {
                     psRend.sharedMaterial = matHumo;
                 }
 
+                // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
                 ZonaHumo zona = zonaGo.AddComponent<ZonaHumo>();
                 SerializedObject soZona = new SerializedObject(zona);
                 soZona.FindProperty("humoAmbiente").objectReferenceValue = humoAmbiente;
@@ -679,9 +770,11 @@ namespace Evacuaciones.EditorTools
                 propGo = propTr.gameObject;
             }
 
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             PropagadorFuego prop = propGo.GetComponent<PropagadorFuego>();
             if (prop == null)
             {
+                // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
                 prop = Undo.AddComponent<PropagadorFuego>(propGo);
             }
 
@@ -727,6 +820,7 @@ namespace Evacuaciones.EditorTools
             panel.transform.SetParent(hud.transform, false);
             Undo.RegisterCreatedObjectUndo(panel, "Crear Panel_Estado_Emergencia");
 
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             RectTransform rtPanel = panel.GetComponent<RectTransform>();
             rtPanel.anchorMin = new Vector2(0f, 0f);
             rtPanel.anchorMax = new Vector2(0f, 0f);
@@ -734,6 +828,7 @@ namespace Evacuaciones.EditorTools
             rtPanel.anchoredPosition = new Vector2(28f, 28f);
             rtPanel.sizeDelta = new Vector2(360f, 128f);
 
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             Image bg = panel.GetComponent<Image>();
             bg.color = new Color(0.06f, 0.07f, 0.09f, 0.65f);
             bg.raycastTarget = false;
@@ -767,9 +862,11 @@ namespace Evacuaciones.EditorTools
             txtFuegoGrande.gameObject.SetActive(false);
             Undo.RegisterCreatedObjectUndo(txtFuegoGrande.gameObject, "Crear Alerta_FuegoGrande");
 
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             HudEmergencia hudComp = hud.GetComponent<HudEmergencia>();
             if (hudComp == null)
             {
+                // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
                 hudComp = Undo.AddComponent<HudEmergencia>(hud);
             }
 
@@ -802,6 +899,7 @@ namespace Evacuaciones.EditorTools
             GameObject go = new GameObject(nombre, typeof(RectTransform), typeof(TextMeshProUGUI));
             go.transform.SetParent(parent, false);
 
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             RectTransform rt = go.GetComponent<RectTransform>();
             rt.anchorMin = anchorMin;
             rt.anchorMax = anchorMax;
@@ -809,6 +907,7 @@ namespace Evacuaciones.EditorTools
             rt.anchoredPosition = anchoredPos;
             rt.sizeDelta = sizeDelta;
 
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             TextMeshProUGUI tmp = go.GetComponent<TextMeshProUGUI>();
             tmp.text = texto;
             tmp.fontSize = fontSize;
@@ -823,6 +922,7 @@ namespace Evacuaciones.EditorTools
             GameObject sliderGo = new GameObject("Barra_Extintor", typeof(RectTransform), typeof(Slider));
             sliderGo.transform.SetParent(panelParent, false);
 
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             RectTransform rt = sliderGo.GetComponent<RectTransform>();
             rt.anchorMin = new Vector2(0f, 1f);
             rt.anchorMax = new Vector2(1f, 1f);
@@ -832,16 +932,19 @@ namespace Evacuaciones.EditorTools
 
             GameObject bgGo = new GameObject("Background", typeof(RectTransform), typeof(Image));
             bgGo.transform.SetParent(sliderGo.transform, false);
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             RectTransform rtBg = bgGo.GetComponent<RectTransform>();
             rtBg.anchorMin = Vector2.zero;
             rtBg.anchorMax = Vector2.one;
             rtBg.sizeDelta = Vector2.zero;
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             Image imgBg = bgGo.GetComponent<Image>();
             imgBg.color = new Color(0.2f, 0.22f, 0.25f, 0.9f);
             imgBg.raycastTarget = false;
 
             GameObject fillArea = new GameObject("Fill Area", typeof(RectTransform));
             fillArea.transform.SetParent(sliderGo.transform, false);
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             RectTransform rtArea = fillArea.GetComponent<RectTransform>();
             rtArea.anchorMin = Vector2.zero;
             rtArea.anchorMax = Vector2.one;
@@ -849,14 +952,17 @@ namespace Evacuaciones.EditorTools
 
             GameObject fillGo = new GameObject("Fill", typeof(RectTransform), typeof(Image));
             fillGo.transform.SetParent(fillArea.transform, false);
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             RectTransform rtFill = fillGo.GetComponent<RectTransform>();
             rtFill.anchorMin = Vector2.zero;
             rtFill.anchorMax = Vector2.one;
             rtFill.sizeDelta = Vector2.zero;
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             Image imgFill = fillGo.GetComponent<Image>();
             imgFill.color = new Color(0.25f, 0.78f, 0.95f, 1f);
             imgFill.raycastTarget = false;
 
+            // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             Slider slider = sliderGo.GetComponent<Slider>();
             slider.transition = Selectable.Transition.None;
             slider.interactable = false;
