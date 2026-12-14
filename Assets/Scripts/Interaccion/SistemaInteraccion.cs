@@ -1,4 +1,4 @@
-// DEFENSA: Busca objetos interactuables frente a la camara mediante un Raycast.
+// Busca objetos interactuables frente a la camara mediante un Raycast.
 // Si encuentra IInteractuable muestra su etiqueta y, al pulsar E, llama al metodo Interactuar.
 // La distancia maxima evita activar objetos que se encuentren demasiado lejos.
 using TMPro;

@@ -1,4 +1,4 @@
-// DEFENSA: Alterna la iluminacion normal y la iluminacion roja de emergencia al sonar la alarma.
+// Alterna la iluminacion normal y la iluminacion roja de emergencia al sonar la alarma.
 // Las listas de luces permiten cambiar todo el edificio desde un unico evento del GestorEmergencia.
 using UnityEngine;
 

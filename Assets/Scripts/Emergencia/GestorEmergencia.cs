@@ -1,4 +1,4 @@
-// DEFENSA: Coordina el inicio unico de la emergencia y notifica a todos los sistemas suscritos.
+// Coordina el inicio unico de la emergencia y notifica a todos los sistemas suscritos.
 // Sus eventos activan NPC, fuego, humo, luces, senales y misiones sin acoplar directamente los scripts.
 using System;
 using UnityEngine;

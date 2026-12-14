@@ -1,4 +1,4 @@
-// DEFENSA: Configura las personas rescatables, las misiones, el HUD y el bloqueo de la salida.
+// Configura las personas rescatables, las misiones, el HUD y el bloqueo de la salida.
 // Asigna los destinos NavMesh y enlaza los contadores de decano, docentes, auxiliares y estudiantes.
 // El obstaculo con carving obliga a los agentes a recalcular una ruta alternativa segura.
 using System.Collections.Generic;

@@ -1,4 +1,4 @@
-// DEFENSA: Actualiza en pantalla tiempo, estado, vida, extintor, ruta y progreso de misiones.
+// Actualiza en pantalla tiempo, estado, vida, extintor, ruta y progreso de misiones.
 // Las referencias TMP_Text y Slider apuntan a los elementos visuales; solo se cambia su contenido.
 // RefrescarMisiones consulta al GestorMisiones y colorea cada objetivo cuando se completa.
 using TMPro;

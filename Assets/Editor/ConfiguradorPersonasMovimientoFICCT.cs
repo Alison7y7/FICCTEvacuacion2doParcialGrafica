@@ -1,4 +1,4 @@
-// DEFENSA: Crea la diversidad visual, actividades y animaciones articuladas de los personajes.
+// Crea la diversidad visual, actividades y animaciones articuladas de los personajes.
 // Los perfiles definen rostro, cabello, lentes, ropa, edad aparente, actividad y lugar inicial.
 // Tambien configura las camaras de primera/tercera persona y las poses previas a la alarma.
 using System;

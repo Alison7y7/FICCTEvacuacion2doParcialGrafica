@@ -1,4 +1,4 @@
-// DEFENSA: Orquesta las herramientas de configuracion del proyecto en el orden correcto.
+// Orquesta las herramientas de configuracion del proyecto en el orden correcto.
 // Cada llamada prepara una fase concreta y el valor booleano informa si se pudo continuar.
 using System.Collections.Generic;
 using UnityEditor;

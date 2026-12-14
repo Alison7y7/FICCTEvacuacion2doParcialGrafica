@@ -1,4 +1,4 @@
-// DEFENSA: Gestiona el extintor equipado, su carga y el disparo mediante Raycast.
+// Gestiona el extintor equipado, su carga y el disparo mediante Raycast.
 // El Raycast sale desde la camara, detecta un fuego dentro del alcance y aplica extincion al mantener el clic.
 // La carga disminuye con el uso y sus propiedades permiten que el HUD muestre el porcentaje restante.
 using UnityEngine;

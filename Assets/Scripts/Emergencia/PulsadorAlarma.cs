@@ -1,4 +1,4 @@
-// DEFENSA: Permite al jugador activar manualmente la alarma mediante la tecla E.
+// Permite al jugador activar manualmente la alarma mediante la tecla E.
 // La interaccion informa al GestorEmergencia y queda deshabilitada para no registrar la mision dos veces.
 using UnityEngine;
 

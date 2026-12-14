@@ -1,4 +1,4 @@
-// DEFENSA: Administra las zonas de humo que afectan al jugador durante la emergencia.
+// Administra las zonas de humo que afectan al jugador durante la emergencia.
 // Calcula exposicion acumulada y aplica menos dano cuando el jugador esta agachado.
 // La coleccion de zonas activas evita perder el efecto cuando se superponen varios volumenes.
 using System.Collections.Generic;

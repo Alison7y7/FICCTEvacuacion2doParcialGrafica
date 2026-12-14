@@ -1,4 +1,4 @@
-// DEFENSA: Contrato comun para pulsadores, extintores y personas con las que se puede interactuar.
+// Contrato comun para pulsadores, extintores y personas con las que se puede interactuar.
 // PuedeInteractuar valida el estado, ObtenerTextoInteraccion genera la etiqueta e Interactuar ejecuta la accion.
 using UnityEngine;
 

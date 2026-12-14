@@ -1,4 +1,4 @@
-// DEFENSA: Bloquea dinamicamente la salida principal despues de iniciar la emergencia.
+// Bloquea dinamicamente la salida principal despues de iniciar la emergencia.
 // NavMeshObstacle con carving recorta esa zona del NavMesh y obliga a los agentes a recalcular caminos.
 // Antes de activarse verifica que no haya una persona dentro para evitar atraparla en el obstaculo.
 using System;

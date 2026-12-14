@@ -1,4 +1,4 @@
-// DEFENSA: Prepara los focos de incendio, humo, extintores y zonas de peligro de la escena.
+// Prepara los focos de incendio, humo, extintores y zonas de peligro de la escena.
 // Sus parametros controlan posiciones, propagacion y referencias sin ejecutar el simulacro en el editor.
 using System.Collections.Generic;
 using UnityEditor;

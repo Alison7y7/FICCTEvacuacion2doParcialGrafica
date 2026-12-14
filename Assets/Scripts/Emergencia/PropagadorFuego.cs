@@ -1,4 +1,4 @@
-// DEFENSA: Activa nuevos focos de fuego de forma gradual durante la emergencia.
+// Activa nuevos focos de fuego de forma gradual durante la emergencia.
 // La corrutina espera los intervalos configurados y limita la propagacion para conservar rendimiento.
 using System.Collections;
 using UnityEngine;

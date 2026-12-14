@@ -1,4 +1,4 @@
-// DEFENSA: Controla una senal de evacuacion y su texto segun el estado de la emergencia.
+// Controla una senal de evacuacion y su texto segun el estado de la emergencia.
 // Recibe eventos de alarma o bloqueo para indicar la salida segura sin consultar continuamente la escena.
 using TMPro;
 using UnityEngine;

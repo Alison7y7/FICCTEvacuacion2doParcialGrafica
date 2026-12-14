@@ -1,4 +1,4 @@
-// DEFENSA: Representa un extintor que el jugador puede recoger con la tecla de interaccion.
+// Representa un extintor que el jugador puede recoger con la tecla de interaccion.
 // Interactuar entrega la carga al SistemaExtintor y oculta el objeto para evitar recogerlo dos veces.
 using UnityEngine;
 

@@ -1,4 +1,4 @@
-// DEFENSA: Construye la estructura base del edificio por pisos, aulas, pasillos, escaleras y salidas.
+// Construye la estructura base del edificio por pisos, aulas, pasillos, escaleras y salidas.
 // Las variables de medidas mantienen proporciones consistentes y los metodos crean cada bloque por separado.
 // Los colliders generados delimitan el movimiento y sirven como base para hornear el NavMesh.
 using System.Collections.Generic;
