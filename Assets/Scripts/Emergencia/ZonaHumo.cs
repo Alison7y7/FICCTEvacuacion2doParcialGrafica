@@ -17,6 +17,8 @@ public class ZonaHumo : MonoBehaviour
     [SerializeField] ParticleSystem sistemaParticulas;
 
     [Header("Parametros")]
+    // Variable editable en el Inspector que guarda duracion propagacion para configurar el crecimiento gradual del humo.
+    [SerializeField] float duracionPropagacion = 8f;
     // Variable editable en el Inspector que guarda duracion disipacion para configurar este sistema.
     [SerializeField] float duracionDisipacion = 6f;
     // Variable editable en el Inspector que guarda umbral minimo dano para configurar este sistema.
@@ -69,9 +71,10 @@ public class ZonaHumo : MonoBehaviour
     public void ActivarZona()
     {
         disipando = false;
-        intensidadActual = 1f;
+        // Inicia por encima del umbral minimo de dano y propaga la densidad gradualmente hasta el objetivo.
+        intensidadActual = Mathf.Max(intensidadActual, umbralMinimoDano + 0.05f);
         intensidadObjetivo = 1f;
-        AplicarEmision(emisionNormal);
+        AplicarEmision(emisionNormal * intensidadActual);
 
         // Comprueba la condicion (sistemaParticulas != null && !sistemaParticulas.isPlaying) antes de ejecutar este bloque y evita estados no validos.
         if (sistemaParticulas != null && !sistemaParticulas.isPlaying)
@@ -87,13 +90,11 @@ public class ZonaHumo : MonoBehaviour
         if (intensidadActual <= 0f)
         {
             ActivarZona();
-            return;
         }
 
         disipando = false;
-        intensidadActual = 1f;
-        intensidadObjetivo = 1f;
-        AplicarEmision(emisionGrande);
+        // Establece como objetivo la proporcion de emision grande para escalar el humo progresivamente.
+        intensidadObjetivo = emisionNormal > 0f ? Mathf.Max(1f, emisionGrande / emisionNormal) : 1.8f;
     }
 
     // Metodo IniciarReduccionProgresiva: agrupa las instrucciones necesarias para realizar esta tarea.
@@ -106,19 +107,20 @@ public class ZonaHumo : MonoBehaviour
     // Unity llama Update en cada frame; aqui se actualiza el comportamiento que cambia durante la partida.
     void Update()
     {
-        // Comprueba la condicion (!disipando) antes de ejecutar este bloque y evita estados no validos.
-        if (!disipando)
+        // Si no esta disipando ni creciendo hacia el objetivo, no requiere actualizar emision.
+        if (!disipando && Mathf.Approximately(intensidadActual, intensidadObjetivo))
         {
             return;
         }
 
-        float tasa = duracionDisipacion > 0f ? 1f / duracionDisipacion : 1f;
+        float duracion = disipando ? duracionDisipacion : duracionPropagacion;
+        float tasa = duracion > 0f ? 1f / duracion : 1f;
         // Realiza un calculo independiente de los FPS o limita el valor a un rango seguro.
         intensidadActual = Mathf.MoveTowards(intensidadActual, intensidadObjetivo, tasa * Time.deltaTime);
         AplicarEmision(emisionNormal * intensidadActual);
 
-        // Comprueba la condicion (intensidadActual <= 0.001f) antes de ejecutar este bloque y evita estados no validos.
-        if (intensidadActual <= 0.001f)
+        // Comprueba la condicion (disipando && intensidadActual <= 0.001f) antes de ejecutar este bloque y evita estados no validos.
+        if (disipando && intensidadActual <= 0.001f)
         {
             intensidadActual = 0f;
             disipando = false;

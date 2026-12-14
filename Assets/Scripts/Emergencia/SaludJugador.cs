@@ -55,6 +55,14 @@ public class SaludJugador : MonoBehaviour
             barraVida.maxValue = vidaMaxima;
             barraVida.value = vida;
         }
+        if (pantallaRoja != null)
+        {
+            Color color = pantallaRoja.color;
+            color.a = 0f;
+            pantallaRoja.color = color;
+            pantallaRoja.enabled = true;
+            pantallaRoja.gameObject.SetActive(true);
+        }
         // Comprueba (mensajeFinal != null) para ejecutar el bloque solo cuando el estado sea valido.
         if (mensajeFinal != null)
         {
@@ -66,16 +74,32 @@ public class SaludJugador : MonoBehaviour
     public void DetenerDanoPorFinPartida()
     {
         danoBloqueadoPorFinPartida = true;
+        LimpiarEfectosVisualesDano();
+    }
+
+    /// <summary>
+    /// Elimina de inmediato la pantalla roja de dano, particulas de fuego y audio de quemadura.
+    /// </summary>
+    void LimpiarEfectosVisualesDano()
+    {
         tiempoEnLlamas = 0f;
-        // Comprueba (llamasEnVista != null && llamasEnVista.isPlaying) llamasEnVista.Stop() para ejecutar el bloque solo cuando el estado sea valido.
-        if (llamasEnVista != null && llamasEnVista.isPlaying) llamasEnVista.Stop();
+        // Comprueba (llamasEnVista != null) para ejecutar el bloque solo cuando el estado sea valido.
+        if (llamasEnVista != null)
+        {
+            llamasEnVista.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
         // Comprueba (sonidoQuemadura != null && sonidoQuemadura.isPlaying) sonidoQuemadura.Stop() para ejecutar el bloque solo cuando el estado sea valido.
-        if (sonidoQuemadura != null && sonidoQuemadura.isPlaying) sonidoQuemadura.Stop();
+        if (sonidoQuemadura != null && sonidoQuemadura.isPlaying)
+        {
+            sonidoQuemadura.Stop();
+        }
         if (pantallaRoja != null)
         {
             Color color = pantallaRoja.color;
             color.a = 0f;
             pantallaRoja.color = color;
+            pantallaRoja.enabled = false;
+            pantallaRoja.gameObject.SetActive(false);
         }
     }
 
@@ -213,10 +237,7 @@ public class SaludJugador : MonoBehaviour
         {
             controlador.enabled = false;
         }
-        // Comprueba (llamasEnVista != null) llamasEnVista.Stop() para ejecutar el bloque solo cuando el estado sea valido.
-        if (llamasEnVista != null) llamasEnVista.Stop();
-        // Comprueba (sonidoQuemadura != null) sonidoQuemadura.Stop() para ejecutar el bloque solo cuando el estado sea valido.
-        if (sonidoQuemadura != null) sonidoQuemadura.Stop();
+        LimpiarEfectosVisualesDano();
 
         // Comprueba (usarMensajeFinalInterno && mensajeFinal != null) para ejecutar el bloque solo cuando el estado sea valido.
         if (usarMensajeFinalInterno && mensajeFinal != null)

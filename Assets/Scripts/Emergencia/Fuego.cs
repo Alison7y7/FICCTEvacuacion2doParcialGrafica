@@ -246,8 +246,13 @@ public class Fuego : MonoBehaviour
         // Ejecuta la alternativa cuando la condicion anterior no se cumplio.
         else
         {
+            // Calcula el crecimiento progresivo del foco pequeno antes de convertirse en fuego grande.
+            float progresoCrecimiento = (puedeCrecerAGrande && tiempoParaCrecer > 0f)
+                ? Mathf.Clamp01(tiempoActivoPequeno / tiempoParaCrecer)
+                : 0f;
+            float escalaObjetivo = Mathf.Lerp(escalaPequeno, escalaGrande * 0.90f, progresoCrecimiento);
             float proporcionResistencia = 0.45f + 0.55f * PorcentajeResistencia;
-            factorTamano = escalaPequeno * proporcionResistencia;
+            factorTamano = escalaObjetivo * proporcionResistencia;
         }
 
         // Comprueba (llamas != null) para ejecutar el bloque solo cuando el estado sea valido.
@@ -285,6 +290,11 @@ public class Fuego : MonoBehaviour
             if (tiempoActivoPequeno >= tiempoParaCrecer)
             {
                 CrecerAGrande();
+            }
+            else
+            {
+                // Refleja de manera continua el aumento progresivo de tamano mientras transcurre el tiempo.
+                ActualizarEscalaVisual();
             }
         }
 

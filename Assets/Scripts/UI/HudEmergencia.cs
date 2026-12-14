@@ -71,6 +71,8 @@ public class HudEmergencia : MonoBehaviour
 
     float finNotificacion;
 
+    bool hudOcultoPorFinPartida;
+
     // Unity llama OnEnable al activar el componente; aqui se conectan eventos y referencias temporales.
     void OnEnable()
     {
@@ -78,6 +80,10 @@ public class HudEmergencia : MonoBehaviour
         {
             gestorMisiones.AlCambiarProgreso += RefrescarMisiones;
             gestorMisiones.AlCompletarMision += MostrarNotificacionMision;
+        }
+        if (gestorPartida != null)
+        {
+            gestorPartida.AlCambiarEstadoPartida += OnCambiarEstadoPartida;
         }
     }
 
@@ -89,6 +95,30 @@ public class HudEmergencia : MonoBehaviour
             gestorMisiones.AlCambiarProgreso -= RefrescarMisiones;
             gestorMisiones.AlCompletarMision -= MostrarNotificacionMision;
         }
+        if (gestorPartida != null)
+        {
+            gestorPartida.AlCambiarEstadoPartida -= OnCambiarEstadoPartida;
+        }
+    }
+
+    void OnCambiarEstadoPartida(EstadoPartida nuevoEstado)
+    {
+        if (nuevoEstado == EstadoPartida.Victoria || nuevoEstado == EstadoPartida.Derrota)
+        {
+            OcultarHudPorFinPartida();
+        }
+    }
+
+    /// <summary>
+    /// Oculta indicadores de juego y advertencias de humo/fuego cuando aparece la pantalla de resultados.
+    /// </summary>
+    public void OcultarHudPorFinPartida()
+    {
+        hudOcultoPorFinPartida = true;
+        if (textoPeligroHumo != null) textoPeligroHumo.gameObject.SetActive(false);
+        if (textoFuegoGrande != null) textoFuegoGrande.gameObject.SetActive(false);
+        if (textoAvisoObjetivosPatio != null) textoAvisoObjetivosPatio.gameObject.SetActive(false);
+        if (textoNotificacionMision != null) textoNotificacionMision.gameObject.SetActive(false);
     }
 
     // Unity llama Start una vez antes del primer frame; aqui se prepara el estado inicial.
@@ -109,6 +139,15 @@ public class HudEmergencia : MonoBehaviour
     // Unity llama Update en cada frame; aqui se actualiza el comportamiento que cambia durante la partida.
     void Update()
     {
+        if (gestorPartida != null && gestorPartida.PartidaFinalizada)
+        {
+            if (!hudOcultoPorFinPartida)
+            {
+                OcultarHudPorFinPartida();
+            }
+            return;
+        }
+
         ActualizarEstadoYCronometro();
         ActualizarExtintor();
         ActualizarPostura();

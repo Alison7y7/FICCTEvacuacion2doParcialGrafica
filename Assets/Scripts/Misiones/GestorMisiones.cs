@@ -251,20 +251,25 @@ public class GestorMisiones : MonoBehaviour
             return;
         }
 
-        // Comprueba (evacuadosPropiosRegistrados.Add(persona)) para ejecutar el bloque solo cuando el estado sea valido.
-        if (evacuadosPropiosRegistrados.Add(persona))
+        // Los desorientados guiados cuentan en su mision propia, nunca como evacuados autonomos.
+        if (persona.EsDesorientadoEnEmergencia)
         {
-            // Comprueba (persona.EsDesorientadoEnEmergencia && desorientadosEvacuadosRegistrados.Add(persona)) para ejecutar el bloque solo cuando el estado sea valido.
-            if (persona.EsDesorientadoEnEmergencia && desorientadosEvacuadosRegistrados.Add(persona))
+            if (desorientadosEvacuadosRegistrados.Add(persona))
             {
-                // Usa una corrutina o temporizador para repartir la accion en el tiempo sin detener el juego.
                 AlCompletarMision?.Invoke($"Estudiante desorientado evacuado: +100 puntos ({DesorientadosEvacuados}/2)");
+                if (!misionRescateCompletada && PersonasAyudadas >= totalPersonasARescatar)
+                {
+                    misionRescateCompletada = true;
+                }
+                AlCambiarProgreso?.Invoke();
             }
-            // Comprueba (!misionRescateCompletada && PersonasAyudadas >= totalPersonasARescatar) para ejecutar el bloque solo cuando el estado sea valido.
-            if (!misionRescateCompletada && PersonasAyudadas >= totalPersonasARescatar)
-            {
-                misionRescateCompletada = true;
-            }
+            return;
+        }
+
+        // Solo estudiantes no rescatables ni desorientados cuentan como evacuados autonomamente.
+        if (persona.TipoImportante == TipoPersonaImportante.Ninguna &&
+            evacuadosPropiosRegistrados.Add(persona))
+        {
             AlCambiarProgreso?.Invoke();
         }
     }

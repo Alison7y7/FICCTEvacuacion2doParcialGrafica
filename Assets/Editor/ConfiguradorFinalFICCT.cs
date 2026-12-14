@@ -984,7 +984,7 @@ namespace Evacuaciones.EditorTools
             txtAvisoPatio.gameObject.SetActive(false);
             Undo.RegisterCreatedObjectUndo(txtAvisoPatio.gameObject, "Crear Aviso_Objetivos_Patio");
 
-            // 2. Pantalla final de Resultados (fondo oscuro + tarjeta central ordenada + Boton Reiniciar)
+            // 2. Pantalla final de Resultados (base oscura moderna; GestorPartida construye el layout completo en ejecucion)
             GameObject panelResultados = new GameObject("Panel_Resultados", typeof(RectTransform), typeof(Image));
             panelResultados.transform.SetParent(hud.transform, false);
             Undo.RegisterCreatedObjectUndo(panelResultados, "Crear Panel_Resultados");
@@ -995,7 +995,7 @@ namespace Evacuaciones.EditorTools
             rtOverlay.anchorMax = Vector2.one;
             rtOverlay.sizeDelta = Vector2.zero;
             // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
-            panelResultados.GetComponent<Image>().color = new Color(0.02f, 0.03f, 0.05f, 0.82f);
+            panelResultados.GetComponent<Image>().color = new Color(0.02f, 0.03f, 0.05f, 0.88f);
 
             GameObject tarjeta = new GameObject("Tarjeta_Resultados", typeof(RectTransform), typeof(Image));
             tarjeta.transform.SetParent(panelResultados.transform, false);
@@ -1005,10 +1005,10 @@ namespace Evacuaciones.EditorTools
             rtTar.anchorMax = new Vector2(0.5f, 0.5f);
             rtTar.pivot = new Vector2(0.5f, 0.5f);
             rtTar.anchoredPosition = Vector2.zero;
-            rtTar.sizeDelta = new Vector2(760f, 650f);
+            rtTar.sizeDelta = new Vector2(1380f, 900f);
             // Obtiene o agrega un componente de Unity para acceder a su comportamiento y propiedades.
             Image imgTarjeta = tarjeta.GetComponent<Image>();
-            imgTarjeta.color = new Color(0.12f, 0.48f, 0.22f, 0.94f);
+            imgTarjeta.color = new Color(0.05f, 0.07f, 0.10f, 0.96f);
 
             TMP_Text tTitulo = CrearTextoUi("Texto_Titulo_Resultado", tarjeta.transform,
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
