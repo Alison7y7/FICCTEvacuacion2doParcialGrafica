@@ -211,7 +211,13 @@ No es necesario instalar Unity para jugar.
 
 ## 12. Video de demostración
 
-Pendiente de incorporar el enlace del video final de 2 a 3 minutos.
+## 12. Video de demostración
+
+Video de una partida completa del simulador de evacuación ante incendios.
+
+**Duración:** 3 minutos.
+
+[Ver video de demostración en YouTube](https://youtu.be/k31BlSHxzLw)
 
 ## 13. Repositorio
 
